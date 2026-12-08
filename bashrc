@@ -34,11 +34,3 @@ alias vim='nvim -p'
 export GPG_TTY="$(tty)"
 # gpg agent for ssh
 export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)" 
-
-export PATH="$PATH:/home/user/.foundry/bin"
-
-# uv
-export PATH="$HOME/.local/bin:$PATH"
-
-# elan
-export PATH="$HOME/.elan/bin:$PATH"
