@@ -49,6 +49,9 @@ vim.pack.add({
 
   gh('Julian/lean.nvim'),
 
+  -- tree-sitter parsers for syntax highlighting
+  { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
+
   -- feels a little strange lol
   --gh('github/copilot.vim'),
 
@@ -109,6 +112,33 @@ require("conform").setup({
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
+})
+
+-- Tree-sitter highlighting. Neovim ships parsers for C, Lua, Markdown and
+-- Vimscript; nvim-treesitter builds the rest with cc and the tree-sitter CLI.
+-- install() is a no-op for parsers that are already there, and compiles the
+-- missing ones in the background. max_jobs matters: the plugin's own default
+-- is 100 compiles at once, which is too much for this laptop.
+local ts_langs = {
+  'bash', 'cpp', 'go', 'javascript', 'json', 'python',
+  'rust', 'solidity', 'toml', 'tsx', 'typescript', 'yaml',
+}
+require('nvim-treesitter').install(ts_langs, { max_jobs = 2 })
+
+-- Parsers have to match the plugin version, so rebuild the outdated ones
+-- whenever vim.pack updates nvim-treesitter.
+vim.api.nvim_create_autocmd('PackChanged', {
+  callback = function(ev)
+    if ev.data.spec.name == 'nvim-treesitter' and ev.data.kind == 'update' then
+      require('nvim-treesitter').update(nil, { max_jobs = 2, summary = true })
+    end
+  end,
+})
+
+-- Turn highlighting on for every filetype that has a parser; the pcall makes
+-- filetypes without one fall back to the regular syntax files.
+vim.api.nvim_create_autocmd('FileType', {
+  callback = function(ev) pcall(vim.treesitter.start, ev.buf) end,
 })
 
 -- Completion. The menu opens as you type; the 'default' preset keeps the
