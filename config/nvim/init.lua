@@ -178,11 +178,20 @@ vim.lsp.enable('texlab')
 vim.g.vimtex_view_method = 'zathura'
 -- K stays the language server's hover
 vim.g.vimtex_mappings_disable = { n = { 'K' } }
+-- 2-space indent for LaTeX, matching what latexindent is told below
+vim.api.nvim_create_autocmd('FileType', {
+  pattern = { 'tex', 'bib' },
+  callback = function()
+    vim.bo.shiftwidth = 2
+    vim.bo.softtabstop = 2
+  end,
+})
 
 require("conform").setup({
   formatters = {
-    -- by default latexindent writes an indent.log next to the file each run
-    latexindent = { prepend_args = { '-g', '/dev/null' } },
+    -- by default latexindent writes an indent.log next to the file each run,
+    -- and indents with tabs; 2 spaces is the usual LaTeX convention
+    latexindent = { prepend_args = { '-g', '/dev/null', "--yaml=defaultIndent:'  '" } },
   },
   formatters_by_ft = {
     --lua = { "stylua" },
