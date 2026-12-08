@@ -82,6 +82,13 @@ vim.pack.add({
 -- opinion, on demand: :Neomake mypy
 -- (ty was here before; it is still too young to be the main checker.)
 vim.lsp.config('basedpyright', {
+  -- One nested list = equal priority, so the nearest directory holding any
+  -- of these is the project root. The shipped config ranks them, and a
+  -- stray ~/Pipfile then outranks the repo's .git and makes the server
+  -- scan the whole home directory.
+  root_markers = {
+    { 'pyrightconfig.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git' },
+  },
   settings = {
     basedpyright = { analysis = { typeCheckingMode = 'standard' } },
   },
