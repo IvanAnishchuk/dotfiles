@@ -25,6 +25,10 @@ a second: a popup lists what can follow.
 | `,g` | Grep the project as you type |
 | `,b` | Switch to an open buffer |
 | `,h` | Search the help |
+| `,d` | Diagnostics across the project |
+| `,s` | Symbols in this file |
+| `,/` | Search lines in this buffer |
+| `,r` | Reopen the last picker where you left it |
 
 Inside the picker: `<CR>` opens, `<C-v>` vertical split, `<C-s>` horizontal
 split, `<C-t>` new tab, `<Esc>` closes, `<A-q>` sends the selection to the
@@ -77,7 +81,7 @@ Error text now shows at the end of the line it belongs to.
 
 | Key | What |
 |---|---|
-| `<space>f` | Format the buffer now |
+| `<space>f` | Format the buffer now (Solidity: `forge fmt`, on this key only) |
 | `:w` | Formats Python, Rust and Go |
 | `:let b:autoformat = v:false` | No format on save in this buffer |
 | `:let g:autoformat = v:false` | No format on save anywhere, this session |
@@ -93,6 +97,34 @@ fixes, which can delete unused imports.
 | `:Git` | fugitive, as before |
 
 Gutter marks: added, changed and removed lines since the last commit.
+
+## Tests (vim-test)
+
+Runs in a terminal split; the runner is picked from the project (pytest,
+go test, cargo test, forge test, ...).
+
+| Key | What |
+|---|---|
+| `,tn` | Test nearest to the cursor |
+| `,tf` | Test this file |
+| `,ts` | Test the whole suite |
+| `,tl` | Rerun the last test |
+
+## On trial
+
+Things added to try out. Each is one line in the plugin list plus its block
+in `init.lua`, if it doesn't stick.
+
+| Key | What |
+|---|---|
+| (always on) | Statusline (lualine): mode, branch, changed lines, diagnostics, path, attached language servers, position |
+| (always on) | Sticky context: the enclosing function / class header stays pinned at the top; `:TSContext toggle` switches it |
+| `-` | oil: open the current file's directory as a buffer |
+| `,m` | Toggle Markdown rendering (headings, tables, code blocks drawn in place) |
+
+In oil: `<CR>` opens, `-` goes up a level. Edit a line to rename, `dd` to
+delete, `yy` / `p` to copy, type a new line to create. Nothing happens on
+disk until `:w`, and it asks first.
 
 ## Plugins (vim.pack)
 
