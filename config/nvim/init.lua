@@ -123,6 +123,10 @@ require('blink.cmp').setup({
   fuzzy = { implementation = 'prefer_rust_with_warning' },
 })
 
+-- Coverage gutter marks. setup() is what creates :Coverage, :CoverageToggle
+-- and :CoverageSummary; they read an existing report (.coverage, lcov.info).
+require('coverage').setup()
+
 
 -- lean
 
