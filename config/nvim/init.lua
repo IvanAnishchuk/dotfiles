@@ -22,7 +22,8 @@ Plug('andythigpen/nvim-coverage')
 
 -- LSP
 Plug('neovim/nvim-lspconfig')
-Plug('onsails/lspkind.nvim')
+-- completion; following release tags lets it fetch its prebuilt fuzzy matcher
+Plug('saghen/blink.cmp', { tag = 'v1.*' })
 Plug('stevearc/conform.nvim')
 
 Plug('Julian/lean.nvim')
@@ -77,54 +78,16 @@ require("conform").setup({
   },
 })
 
-require('lspkind').init({
-    -- DEPRECATED (use mode instead): enables text annotations
-    --
-    -- default: true
-    -- with_text = true,
-
-    -- defines how annotations are shown
-    -- default: symbol
-    -- options: 'text', 'text_symbol', 'symbol_text', 'symbol'
-    mode = 'symbol_text',
-
-    -- default symbol map
-    -- can be either 'default' (requires nerd-fonts font) or
-    -- 'codicons' for codicon preset (requires vscode-codicons font)
-    --
-    -- default: 'default'
-    preset = 'codicons',
-
-    -- override preset symbols
-    --
-    -- default: {}
-    symbol_map = {
-      Text = "󰉿",
-      Method = "󰆧",
-      Function = "󰊕",
-      Constructor = "",
-      Field = "󰜢",
-      Variable = "󰀫",
-      Class = "󰠱",
-      Interface = "",
-      Module = "",
-      Property = "󰜢",
-      Unit = "󰑭",
-      Value = "󰎠",
-      Enum = "",
-      Keyword = "󰌋",
-      Snippet = "",
-      Color = "󰏘",
-      File = "󰈙",
-      Reference = "󰈇",
-      Folder = "󰉋",
-      EnumMember = "",
-      Constant = "󰏿",
-      Struct = "󰙅",
-      Event = "",
-      Operator = "󰆕",
-      TypeParameter = "",
-    },
+-- Completion. The menu opens as you type; the 'default' preset keeps the
+-- built-in keys: <C-n>/<C-p> to move, <C-y> to accept, <C-e> to dismiss,
+-- <C-space> to open the menu or toggle the docs.
+require('blink.cmp').setup({
+  keymap = { preset = 'default' },
+  appearance = { nerd_font_variant = 'mono' },
+  sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
+  -- Uses the prebuilt Rust matcher that blink downloads for the release tag,
+  -- and warns (then falls back to Lua) if it can't get one.
+  fuzzy = { implementation = 'prefer_rust_with_warning' },
 })
 
 
