@@ -9,6 +9,10 @@
       "rev": "3b3a6a296e1bb25ae31d7f41db53be7913a3ed82",
       "src": "https://github.com/stevearc/conform.nvim"
     },
+    "gitsigns.nvim": {
+      "rev": "c932f605baf74156ecfd2f6de4e498cdb815e310",
+      "src": "https://github.com/lewis6991/gitsigns.nvim"
+    },
     "lean.nvim": {
       "rev": "c5ee3a933a349dbda2c33f687481745c48b0d093",
       "src": "https://github.com/Julian/lean.nvim"

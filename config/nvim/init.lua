@@ -33,6 +33,8 @@ local gh = function(repo) return 'https://github.com/' .. repo end
 vim.pack.add({
   -- git
   gh('tpope/vim-fugitive'),
+  -- added / changed / removed line markers in the sign column
+  gh('lewis6991/gitsigns.nvim'),
   -- build/lint (run on demand with :Neomake / :Neomake!, no automake)
   gh('neomake/neomake'),
   -- test
@@ -164,6 +166,17 @@ vim.keymap.set('n', '<Leader>f', pick.builtin.files, { desc = 'Pick a file' })
 vim.keymap.set('n', '<Leader>g', pick.builtin.grep_live, { desc = 'Grep the project' })
 vim.keymap.set('n', '<Leader>b', pick.builtin.buffers, { desc = 'Pick an open buffer' })
 vim.keymap.set('n', '<Leader>h', pick.builtin.help, { desc = 'Search help' })
+
+-- Git change markers in the sign column. ]c / [c jump between changed hunks
+-- (in a diff window they keep their built-in meaning).
+local gitsigns = require('gitsigns')
+gitsigns.setup()
+vim.keymap.set('n', ']c', function()
+  if vim.wo.diff then vim.cmd.normal({ ']c', bang = true }) else gitsigns.nav_hunk('next') end
+end, { desc = 'Next git hunk' })
+vim.keymap.set('n', '[c', function()
+  if vim.wo.diff then vim.cmd.normal({ '[c', bang = true }) else gitsigns.nav_hunk('prev') end
+end, { desc = 'Previous git hunk' })
 
 -- Coverage gutter marks. setup() is what creates :Coverage, :CoverageToggle
 -- and :CoverageSummary; they read an existing report (.coverage, lcov.info).
