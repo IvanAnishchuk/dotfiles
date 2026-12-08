@@ -144,6 +144,30 @@ A closing bracket (`)`, `]`, `}`) adds a tight pair; an opening one (`(`,
 `[`, `{`) adds inner spaces, `( hello )`. `t` stands for an HTML tag, `f`
 for a function call.
 
+## Debugging (nvim-dap, on trial)
+
+Set a breakpoint, then start. The panels (variables, stack, breakpoints,
+console) open with the session and close when it ends.
+
+| Key | What |
+|---|---|
+| `<space>db` | Toggle a breakpoint on this line |
+| `<space>dc` | Start, or continue to the next breakpoint |
+| `<space>dn` | Step over (next line) |
+| `<space>di` / `<space>do` | Step into / out of a function |
+| `<space>dh` | Run to the cursor line |
+| `<space>de` | Evaluate the word under the cursor or the selection |
+| `<space>du` | Toggle the panels |
+| `<space>dq` | Stop the session |
+
+What it needs per language:
+
+| Language | Adapter | Notes |
+|---|---|---|
+| Python | `debugpy-adapter` (`dev-python/debugpy`, local overlay) | Runs the current file with the active venv, else `./.venv`, else `python3` |
+| C, C++, Rust | `gdb` (installed) | Asks for the executable; build it with debug info first |
+| Go | `dlv` (`dev-go/delve`) | Runs the current file, or tests the package |
+
 ## Plugins (vim.pack)
 
 | Command | What |

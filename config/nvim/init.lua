@@ -67,6 +67,10 @@ vim.pack.add({
   gh('MeanderingProgrammer/render-markdown.nvim'),
   -- on trial: ys / cs / ds to add, change, delete surrounding pairs
   gh('kylechui/nvim-surround'),
+  -- on trial: debugger (<space>d...); dap-ui needs nvim-nio
+  gh('mfussenegger/nvim-dap'),
+  gh('nvim-neotest/nvim-nio'),
+  gh('rcarriga/nvim-dap-ui'),
 
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
@@ -304,6 +308,85 @@ vim.keymap.set('n', '-', '<Cmd>Oil<CR>', { desc = 'Open the parent directory (oi
 require('render-markdown').setup({ enabled = false })
 vim.keymap.set('n', '<Leader>m', '<Cmd>RenderMarkdown toggle<CR>', { desc = 'Toggle Markdown rendering' })
 
+-- On trial: debugging (nvim-dap + dap-ui). Set a breakpoint with <space>db,
+-- start with <space>dc; the panels (variables, stack, breakpoints, console)
+-- open when a session starts and close when it ends.
+-- Adapters, none of them shipped by the plugin:
+--   Python        debugpy-adapter  (dev-python/debugpy, from the local overlay)
+--   C, C++, Rust  gdb --interpreter=dap  (gdb 14+ built with python)
+--   Go            dlv dap  (dev-go/delve)
+local dap, dapui = require('dap'), require('dapui')
+dapui.setup()
+dap.listeners.before.attach.dapui_config = function() dapui.open() end
+dap.listeners.before.launch.dapui_config = function() dapui.open() end
+dap.listeners.before.event_terminated.dapui_config = function() dapui.close() end
+dap.listeners.before.event_exited.dapui_config = function() dapui.close() end
+
+dap.adapters.python = { type = 'executable', command = 'debugpy-adapter' }
+dap.configurations.python = {
+  {
+    type = 'python',
+    request = 'launch',
+    name = 'Run this file',
+    program = '${file}',
+    console = 'integratedTerminal',
+    -- the project's interpreter, so its packages are importable: an active
+    -- venv first, then ./.venv, then whatever python3 is on $PATH
+    pythonPath = function()
+      local active = vim.env.VIRTUAL_ENV
+      if active and vim.fn.executable(active .. '/bin/python') == 1 then
+        return active .. '/bin/python'
+      end
+      local dotvenv = vim.fn.getcwd() .. '/.venv/bin/python'
+      if vim.fn.executable(dotvenv) == 1 then
+        return dotvenv
+      end
+      return vim.fn.exepath('python3')
+    end,
+  },
+}
+
+dap.adapters.gdb = {
+  type = 'executable',
+  command = 'gdb',
+  args = { '--interpreter=dap', '--eval-command', 'set print pretty on' },
+}
+local gdb_launch = {
+  {
+    type = 'gdb',
+    request = 'launch',
+    name = 'Run an executable',
+    -- asks for the binary: build it with debug info first (-g, cargo build)
+    program = function()
+      return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
+    end,
+    cwd = '${workspaceFolder}',
+  },
+}
+dap.configurations.c = gdb_launch
+dap.configurations.cpp = gdb_launch
+dap.configurations.rust = gdb_launch
+
+dap.adapters.delve = {
+  type = 'server',
+  port = '${port}',
+  executable = { command = 'dlv', args = { 'dap', '-l', '127.0.0.1:${port}' } },
+}
+dap.configurations.go = {
+  { type = 'delve', request = 'launch', name = 'Run this file', program = '${file}' },
+  { type = 'delve', request = 'launch', name = 'Test this package', mode = 'test', program = './${relativeFileDirname}' },
+}
+
+vim.keymap.set('n', '<space>db', dap.toggle_breakpoint, { desc = 'Toggle breakpoint' })
+vim.keymap.set('n', '<space>dc', dap.continue, { desc = 'Start / continue' })
+vim.keymap.set('n', '<space>dn', dap.step_over, { desc = 'Step over (next line)' })
+vim.keymap.set('n', '<space>di', dap.step_into, { desc = 'Step into' })
+vim.keymap.set('n', '<space>do', dap.step_out, { desc = 'Step out' })
+vim.keymap.set('n', '<space>dh', dap.run_to_cursor, { desc = 'Run to here' })
+vim.keymap.set('n', '<space>dq', dap.terminate, { desc = 'Stop the session' })
+vim.keymap.set('n', '<space>du', dapui.toggle, { desc = 'Toggle the debug panels' })
+vim.keymap.set({ 'n', 'v' }, '<space>de', dapui.eval, { desc = 'Evaluate under cursor / selection' })
+
 -- Tests (vim-test). Runs in a terminal split inside neovim, so the output
 -- stays visible and scrollable; it picks the runner from the project
 -- (pytest, go test, cargo test, forge test, ...).
@@ -393,6 +476,7 @@ miniclue.setup({
     { mode = 'n', keys = '<Space>r', desc = '+rename' },
     { mode = 'n', keys = '<Leader>c', desc = '+ctags' },
     { mode = 'n', keys = '<Leader>t', desc = '+test' },
+    { mode = 'n', keys = '<Space>d', desc = '+debug' },
     { mode = 'n', keys = '<Leader>ct', desc = 'Rebuild ctags' },
   },
   window = { delay = 500 },
