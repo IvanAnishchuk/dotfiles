@@ -57,19 +57,9 @@ Commits are `gpgsign = true` by default — keep this in mind when working on a 
 
 Useful custom aliases defined here: `git prunebranches` (delete merged branches authored by you), `git up` / `git pur` (pull --rebase), `git pf` (push --force-with-lease), `git unpull` (reset to previous HEAD).
 
-## Python CLI tools (`repo/`)
+## `archive/`
 
-`repo/` is **not** application code — it's a mechanism for installing Python-based CLIs (awscli, httpie, pgcli, ipython, youtube-dl, pipenv itself, …) into three isolated pipenv environments (`py2/`, `py3/`, `docker/`) and then symlinking/copying their entrypoints into `~/.local/bin`. To rebuild after editing a `Pipfile`:
-
-```
-cd repo && ./sync.sh
-```
-
-`sync.sh` runs `pipenv install` in each subdir and copies every executable from the venv's `bin/` into `~/.local/bin`, skipping `python*`, `pip*`, `easy_install*`, and `wheel`. The `gui/` and `experimental/` dirs exist for staging and are currently empty / not wired into `sync.sh`.
-
-## Requirements files
-
-`requirements.txt` and `requirements2.txt` at the repo root are **not** used by `sync.sh`; they're leftover reference lists. The authoritative package lists are the `Pipfile`s under `repo/`.
+Retired material that rcm ignores: old host configs, the XFCE themes bundle, and `archive/repo/`, the remains of the pipenv-based Python CLI installer (a deprecated `sync.sh` and a `freeze.txt` snapshot; its Pipfiles were removed). Nothing under `archive/` is installed or run. See `archive/README.md`. Don't add a `Pipfile`, `requirements*.txt` or lockfile with pinned versions anywhere in this repo unless it is really used: GitHub raises Dependabot alerts for them.
 
 ## When editing
 

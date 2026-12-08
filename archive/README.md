@@ -16,10 +16,12 @@ level — anything under `archive/` is inert until you move it back.
 - `themes/` — XFCE Evolution themes (~8 MB). Kept for nostalgia.
   Not used by any current host.
 - `repo/` — the old pipenv-based Python CLI installer
-  (`sync.sh` + `py3/Pipfile{,.lock}` + `py3/freeze.txt` snapshot
-  of the deleted venv). Replaced by the planned `tools-sync` (uv)
-  in phase B; kept here as a reference for which CLIs the user
-  used to install through pipenv.
+  (`sync.sh` + `py3/freeze.txt`, a snapshot of the deleted venv).
+  Replaced by the planned `tools-sync` (uv) in phase B; kept here
+  as a reference for which CLIs the user used to install through
+  pipenv. The `Pipfile` and `Pipfile.lock` were removed in December
+  2026: the lockfile's years-old pins were most likely what GitHub's
+  Dependabot alerts on this repo came from. They are in git history.
 
 ## Why this exists
 
