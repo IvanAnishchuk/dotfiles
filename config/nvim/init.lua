@@ -254,6 +254,15 @@ vim.keymap.set('n', '[c', function()
   if vim.wo.diff then vim.cmd.normal({ '[c', bang = true }) else gitsigns.nav_hunk('prev') end
 end, { desc = 'Previous git hunk' })
 
+-- Tests (vim-test). Runs in a terminal split inside neovim, so the output
+-- stays visible and scrollable; it picks the runner from the project
+-- (pytest, go test, cargo test, forge test, ...).
+vim.g['test#strategy'] = 'neovim'
+vim.keymap.set('n', '<Leader>tn', '<Cmd>TestNearest<CR>', { desc = 'Test nearest to the cursor' })
+vim.keymap.set('n', '<Leader>tf', '<Cmd>TestFile<CR>', { desc = 'Test this file' })
+vim.keymap.set('n', '<Leader>ts', '<Cmd>TestSuite<CR>', { desc = 'Test the whole suite' })
+vim.keymap.set('n', '<Leader>tl', '<Cmd>TestLast<CR>', { desc = 'Rerun the last test' })
+
 -- Coverage gutter marks. setup() is what creates :Coverage, :CoverageToggle
 -- and :CoverageSummary; they read an existing report (.coverage, lcov.info).
 require('coverage').setup()
@@ -333,6 +342,7 @@ miniclue.setup({
     { mode = 'n', keys = '<Space>c', desc = '+code action' },
     { mode = 'n', keys = '<Space>r', desc = '+rename' },
     { mode = 'n', keys = '<Leader>c', desc = '+ctags' },
+    { mode = 'n', keys = '<Leader>t', desc = '+test' },
     { mode = 'n', keys = '<Leader>ct', desc = 'Rebuild ctags' },
   },
   window = { delay = 500 },
