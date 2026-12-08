@@ -89,6 +89,10 @@
     "vim-test": {
       "rev": "e50d4cd1c01b0fb8e946690a1df9658446dba3db",
       "src": "https://github.com/vim-test/vim-test"
+    },
+    "vimtex": {
+      "rev": "42873e106035627818982e739faf124a660d84d8",
+      "src": "https://github.com/lervag/vimtex"
     }
   }
 }

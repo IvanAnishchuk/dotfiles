@@ -68,6 +68,8 @@ vim.pack.add({
   gh('MeanderingProgrammer/render-markdown.nvim'),
   -- on trial: ys / cs / ds to add, change, delete surrounding pairs
   gh('kylechui/nvim-surround'),
+  -- LaTeX: compile, viewer, text objects (\l... keys)
+  gh('lervag/vimtex'),
   -- on trial: debugger (<space>d...); dap-ui needs nvim-nio
   gh('mfussenegger/nvim-dap'),
   gh('nvim-neotest/nvim-nio'),
@@ -160,7 +162,28 @@ vim.lsp.config('forge_lsp', {
 })
 vim.lsp.enable('forge_lsp')
 
+-- LaTeX and BibTeX: texlab does completion (commands, \ref labels, \cite keys
+-- from the .bib files), rename, outline, and runs chktex as diagnostics.
+-- Compiling and the viewer are VimTeX's job (below), so no build settings here.
+vim.lsp.config('texlab', {
+  settings = { texlab = { chktex = { onOpenAndSave = true } } },
+})
+vim.lsp.enable('texlab')
+
+-- VimTeX: \ll compiles continuously with latexmk, \lv jumps to the same spot
+-- in zathura (and ctrl-click there jumps back), \lt table of contents, \le
+-- errors, \lc clean. The engine comes from the file: put
+--   % !TEX program = xelatex
+-- in the first lines for xelatex or lualatex; pdflatex otherwise.
+vim.g.vimtex_view_method = 'zathura'
+-- K stays the language server's hover
+vim.g.vimtex_mappings_disable = { n = { 'K' } }
+
 require("conform").setup({
+  formatters = {
+    -- by default latexindent writes an indent.log next to the file each run
+    latexindent = { prepend_args = { '-g', '/dev/null' } },
+  },
   formatters_by_ft = {
     --lua = { "stylua" },
     -- Conform will run multiple formatters sequentially
@@ -172,6 +195,8 @@ require("conform").setup({
     go = { "gofmt" },
     -- <space>f only, not on save: not every Solidity project is forge-fmt clean
     solidity = { "forge_fmt" },
+    -- <space>f only: latexindent can reflow a file into a noisy diff
+    tex = { "latexindent" },
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
@@ -221,8 +246,11 @@ require('lualine').setup({
 -- install() is a no-op for parsers that are already there, and compiles the
 -- missing ones in the background. max_jobs matters: the plugin's own default
 -- is 100 compiles at once, which is too much for this laptop.
+-- No 'latex' parser on purpose: VimTeX's text objects and math detection
+-- depend on its own syntax files, and it asks not to have tree-sitter
+-- highlighting on for tex buffers.
 local ts_langs = {
-  'bash', 'cpp', 'go', 'javascript', 'json', 'markdown_inline', 'python',
+  'bash', 'bibtex', 'cpp', 'go', 'javascript', 'json', 'markdown_inline', 'python',
   'rust', 'solidity', 'toml', 'tsx', 'typescript', 'yaml',
 }
 require('nvim-treesitter').install(ts_langs, { max_jobs = 2 })

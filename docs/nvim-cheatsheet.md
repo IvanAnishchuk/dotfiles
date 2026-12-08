@@ -144,6 +144,39 @@ A closing bracket (`)`, `]`, `}`) adds a tight pair; an opening one (`(`,
 `[`, `{`) adds inner spaces, `( hello )`. `t` stands for an HTML tag, `f`
 for a function call.
 
+## LaTeX (VimTeX + texlab)
+
+The local leader is `\`. The engine comes from the file: put
+`% !TEX program = xelatex` (or `lualatex`) in the first lines; pdflatex
+otherwise. latexmk runs the engine and biber as often as needed.
+
+| Key | What |
+|---|---|
+| `\ll` | Start / stop continuous compile (rebuilds on every save) |
+| `\lv` | Open zathura at the cursor's spot; ctrl-click in zathura jumps back |
+| `\le` | Compile errors in the quickfix list |
+| `\lt` | Table of contents sidebar |
+| `\lc` / `\lC` | Clean auxiliary files / also the PDF |
+| `\lk` | Stop the compiler |
+| `<space>f` | Format with latexindent (never on save) |
+
+Text objects and edits (VimTeX):
+
+| Key | What |
+|---|---|
+| `ie` / `ae` | Inside / around an environment (`die`, `vae`, ...) |
+| `i$` / `a$` | Inside / around math |
+| `ic` / `ac` | Inside / around a command |
+| `cse` | Change the surrounding environment's name |
+| `dse` / `dsc` / `ds$` | Delete the surrounding environment / command / math |
+| `tse` | Toggle the star on an environment (`equation` / `equation*`) |
+| `ts$` | Cycle inline / display math |
+| `]]` (insert mode) | Close the current environment |
+| `%` | Jump between `\begin` and `\end` |
+
+texlab completes commands, `\ref` labels and `\cite` keys from the `.bib`
+files, renames labels (`<space>rn`), and shows chktex warnings as diagnostics.
+
 ## Debugging (nvim-dap, on trial)
 
 Set a breakpoint, then start. The panels (variables, stack, breakpoints,
