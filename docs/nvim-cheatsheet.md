@@ -165,7 +165,7 @@ What it needs per language:
 | Language | Adapter | Notes |
 |---|---|---|
 | Python | `debugpy-adapter` (`dev-python/debugpy`, local overlay) | Runs the current file with the active venv, else `./.venv`, else `python3` |
-| C, C++, Rust | `gdb` (installed) | Asks for the executable; build it with debug info first |
+| C, C++, Rust | `lldb-dap` (`llvm-core/lldb`) | Asks for the executable; build it with debug info first. Rust loads the toolchain's pretty-printers |
 | Go | `dlv` (`dev-go/delve`) | Runs the current file, or tests the package |
 
 ## Plugins (vim.pack)

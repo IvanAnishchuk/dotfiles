@@ -314,7 +314,7 @@ vim.keymap.set('n', '<Leader>m', '<Cmd>RenderMarkdown toggle<CR>', { desc = 'Tog
 -- open when a session starts and close when it ends.
 -- Adapters, none of them shipped by the plugin:
 --   Python        debugpy-adapter  (dev-python/debugpy, from the local overlay)
---   C, C++, Rust  gdb --interpreter=dap  (gdb 14+ built with python)
+--   C, C++, Rust  lldb-dap  (llvm-core/lldb)
 --   Go            dlv dap  (dev-go/delve)
 local dap, dapui = require('dap'), require('dapui')
 dapui.setup()
@@ -347,26 +347,45 @@ dap.configurations.python = {
   },
 }
 
-dap.adapters.gdb = {
-  type = 'executable',
-  command = 'gdb',
-  args = { '--interpreter=dap', '--eval-command', 'set print pretty on' },
-}
-local gdb_launch = {
+dap.adapters.lldb = { type = 'executable', command = 'lldb-dap', name = 'lldb' }
+-- asks for the binary: build it with debug info first (-g, cargo build)
+local function ask_executable()
+  return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
+end
+local lldb_launch = {
   {
-    type = 'gdb',
+    type = 'lldb',
     request = 'launch',
     name = 'Run an executable',
-    -- asks for the binary: build it with debug info first (-g, cargo build)
-    program = function()
-      return vim.fn.input('Path to executable: ', vim.fn.getcwd() .. '/', 'file')
-    end,
+    program = ask_executable,
     cwd = '${workspaceFolder}',
   },
 }
-dap.configurations.c = gdb_launch
-dap.configurations.cpp = gdb_launch
-dap.configurations.rust = gdb_launch
+dap.configurations.c = lldb_launch
+dap.configurations.cpp = lldb_launch
+dap.configurations.rust = {
+  {
+    type = 'lldb',
+    request = 'launch',
+    name = 'Run an executable',
+    program = ask_executable,
+    cwd = '${workspaceFolder}',
+    -- Load the active toolchain's pretty-printers (what rust-lldb does), so
+    -- String, Vec, Option and friends show their contents.
+    initCommands = function()
+      local etc = vim.trim(vim.fn.system({ 'rustc', '--print', 'sysroot' })) .. '/lib/rustlib/etc/'
+      local commands = {}
+      if vim.fn.filereadable(etc .. 'lldb_lookup.py') == 1 then
+        commands[#commands + 1] = 'command script import "' .. etc .. 'lldb_lookup.py"'
+      end
+      -- older toolchains keep the type registrations in a separate file
+      if vim.fn.filereadable(etc .. 'lldb_commands') == 1 then
+        commands[#commands + 1] = 'command source "' .. etc .. 'lldb_commands"'
+      end
+      return commands
+    end,
+  },
+}
 
 dap.adapters.delve = {
   type = 'server',
