@@ -72,27 +72,9 @@ vim.pack.add({
 })
 
 
--- Setup language servers.
---vim.lsp.config('ruff', {
---  init_options = {
---    settings = {
---      -- Ruff language server settings go here
---
---     -- Command and arguments to start the server.
---      --cmd = { 'ruff' },
---    }
---  }
---})
---vim.lsp.config('ty', {
---  settings = {
---    ty = {
---      -- ty language server settings go here
---      -- Command and arguments to start the server.
---      --cmd = { 'ty' },
---    }
---  }
---})
-
+-- Language servers. Each name is a config shipped by nvim-lspconfig; the
+-- server starts when a matching filetype is opened. Per-server settings go
+-- in a vim.lsp.config('<name>', { ... }) call before the enable line.
 vim.lsp.enable('ty')
 vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')

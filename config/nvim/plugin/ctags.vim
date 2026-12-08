@@ -1,7 +1,5 @@
-" Exclude Javascript files in :Rtags via rails.vim due to warnings when parsing
-let g:Tlist_Ctags_Cmd="ctags --exclude='*.js'"
-
-" Index ctags from any project, including those outside Rails
+" Rebuild the tags file: use the repo's .git/hooks/ctags if there is one
+" (installed by the git template), otherwise plain `ctags -R .`
 function! ReindexCtags()
   let l:ctags_hook = '$(git rev-parse --show-toplevel)/.git/hooks/ctags'
 
