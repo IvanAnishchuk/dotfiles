@@ -254,3 +254,12 @@ vim.api.nvim_create_autocmd('LspAttach', {
     end, opts)
   end,
 })
+
+-- Machine-private overrides, kept outside this repo (e.g. in
+-- ~/dotfiles-local as config/nvim/local.lua). Loaded last, so it can change
+-- anything set above. Plugins added there with vim.pack.add() are written to
+-- the shared lockfile too, so prefer keeping plugins in this file.
+local local_config = vim.fn.stdpath('config') .. '/local.lua'
+if vim.uv.fs_stat(local_config) then
+  dofile(local_config)
+end

@@ -35,7 +35,7 @@ Every major config file sources a `.local` sibling if present, so machine-privat
 
 - `~/.aliases.local` (from `aliases`)
 - `~/.bashrc.local`, `~/.bashrc.host` (from `bashrc`)
-- `~/.config/nvim/local.vim`, `~/.config/nvim/plugins.local.vim` (from `init.vim` / `plugins.vim`)
+- `~/.config/nvim/local.lua` (loaded last by `init.lua`)
 - `~/.config/git/config.local` (included via `[include]` in `config/git/config`)
 - `~/.git_template.local/hooks/*` (sourced by each hook in `config/git_template/hooks/`)
 
