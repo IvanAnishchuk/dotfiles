@@ -26,6 +26,9 @@ Plug('Julian/lean.nvim')
 -- feels a little strange lol
 --Plug('github/copilot.vim')
 
+-- D2 diagrams
+-- Plug('terrastruct/d2-vim')
+
 vim.call('plug#end')
 
 
@@ -119,7 +122,9 @@ require('lspkind').init({
 
 -- lean
 
-require("lean").setup { mappings = true }
+-- lean.setup{} was removed upstream (lean.nvim ca4393d, 2026-10-04); the
+-- plugin reads this global when it loads.
+vim.g.lean_config = { mappings = true }
 
 -- Global mappings.
 -- See `:help vim.diagnostic.*` for documentation on any of the below functions
