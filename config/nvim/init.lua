@@ -224,11 +224,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set('n', '<space>D', vim.lsp.buf.type_definition, opts)
     vim.keymap.set('n', '<space>rn', vim.lsp.buf.rename, opts)
     vim.keymap.set({ 'n', 'v' }, '<space>ca', vim.lsp.buf.code_action, opts)
-    -- nowait: neovim's own grn / gra / grr / gri mappings also start with
-    -- gr, and without it this one sits out 'timeoutlen' (1s) to see whether
-    -- one of those is coming. The price is that those four are unreachable
-    -- in LSP buffers; <space>rn, <space>ca, gr and gi do the same jobs.
-    vim.keymap.set('n', 'gr', vim.lsp.buf.references, { buffer = ev.buf, nowait = true })
+    -- References are on neovim's built-in grr. A bare gr mapping used to
+    -- live here, but it is a prefix of the built-in grn / gra / grr / gri /
+    -- grt, so it either waited out 'timeoutlen' or (with nowait) hid them.
     vim.keymap.set('n', '<space>f', function()
       -- conform runs formatters_by_ft, and falls back to the language
       -- server's formatter for filetypes that have none configured
