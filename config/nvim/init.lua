@@ -153,11 +153,12 @@ vim.api.nvim_create_autocmd('FileType', {
   callback = function(ev) pcall(vim.treesitter.start, ev.buf) end,
 })
 
--- Completion. The menu opens as you type; the 'default' preset keeps the
--- built-in keys: <C-n>/<C-p> to move, <C-y> to accept, <C-e> to dismiss,
--- <C-space> to open the menu or toggle the docs.
+-- Completion. The menu opens as you type. With the 'super-tab' preset <Tab>
+-- accepts the highlighted item when the menu is open and inserts a normal
+-- tab when it is closed. <C-n>/<C-p> or the arrows move, <C-e> dismisses,
+-- <C-space> opens the menu or toggles the docs.
 require('blink.cmp').setup({
-  keymap = { preset = 'default' },
+  keymap = { preset = 'super-tab' },
   appearance = { nerd_font_variant = 'mono' },
   sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
   -- Uses the prebuilt Rust matcher that blink downloads for the release tag,
