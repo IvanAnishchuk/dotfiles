@@ -2,39 +2,48 @@
 -- files load after this file).
 vim.g.mapleader = ','
 
--- Plug
+-- Plugins, managed by the built-in vim.pack (:help vim.pack).
+--
+-- Exact revisions are recorded in nvim-pack-lock.json next to this file,
+-- which is tracked in the dotfiles repo. Nothing moves on its own:
+--   upgrade everything:  :lua vim.pack.update()   then :write to accept,
+--                                                  :quit to discard
+--   undo a bad upgrade:  git checkout the old nvim-pack-lock.json, restart,
+--                        :lua vim.pack.update(nil, { offline = true, target = 'lockfile' })
+--   remove a plugin:     delete its line here, restart,
+--                        :lua vim.pack.del({ 'name' })
 local vim = vim
-local Plug = vim.fn['plug#']
+local gh = function(repo) return 'https://github.com/' .. repo end
 
-vim.call('plug#begin')
+vim.pack.add({
+  -- git
+  gh('tpope/vim-fugitive'),
+  -- build/lint (run on demand with :Neomake / :Neomake!, no automake)
+  gh('neomake/neomake'),
+  -- test
+  gh('vim-test/vim-test'),
+  -- coverage
+  gh('nvim-lua/plenary.nvim'),
+  gh('andythigpen/nvim-coverage'),
 
---call plug#begin(stdpath('data') . '/plugged')
+  -- LSP
+  gh('neovim/nvim-lspconfig'),
+  -- completion; following release tags lets it fetch its prebuilt fuzzy matcher
+  { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
+  gh('stevearc/conform.nvim'),
 
--- git
-Plug('tpope/vim-fugitive')
--- build/lint (run on demand with :Neomake / :Neomake!, no automake)
-Plug('neomake/neomake')
--- test
-Plug('vim-test/vim-test')
--- coverage
-Plug('nvim-lua/plenary.nvim')
-Plug('andythigpen/nvim-coverage')
+  gh('Julian/lean.nvim'),
 
--- LSP
-Plug('neovim/nvim-lspconfig')
--- completion; following release tags lets it fetch its prebuilt fuzzy matcher
-Plug('saghen/blink.cmp', { tag = 'v1.*' })
-Plug('stevearc/conform.nvim')
+  -- feels a little strange lol
+  --gh('github/copilot.vim'),
 
-Plug('Julian/lean.nvim')
-
--- feels a little strange lol
---Plug('github/copilot.vim')
-
--- D2 diagrams
--- Plug('terrastruct/d2-vim')
-
-vim.call('plug#end')
+  -- D2 diagrams
+  --gh('terrastruct/d2-vim'),
+}, {
+  -- Missing plugins install without a prompt, so the headless start in
+  -- hooks/post-up cannot hang. What gets installed is what the lockfile says.
+  confirm = false,
+})
 
 
 -- Setup language servers.

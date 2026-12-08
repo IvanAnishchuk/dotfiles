@@ -17,7 +17,7 @@ rcup
 
 `rcrc` sets `DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"`, so a sibling repo at `~/dotfiles-local` takes precedence over anything here. When adding or renaming a file, run `rcup` to (re)create the symlink — editing in place doesn't need it because `$HOME/.foo` is already a symlink into this repo.
 
-`hooks/post-up` runs automatically after `rcup`: it touches `~/.psqlrc.local`, bootstraps vim-plug, runs `:PlugUpgrade + :PlugInstall + :PlugClean`, and refreshes the font cache.
+`hooks/post-up` runs automatically after `rcup`: it touches `~/.psqlrc.local`, starts nvim headless once so `vim.pack` installs any missing plugins, and refreshes the font cache.
 
 ## Layout conventions that matter
 
@@ -41,7 +41,7 @@ Every major config file sources a `.local` sibling if present, so machine-privat
 
 ## Neovim
 
-The whole config is one file, `config/nvim/init.lua` (the old `init.vim` / `plugins.vim` are gone). Plugin manager is **vim-plug**; the `Plug(...)` list is at the top of `init.lua`. After changing it, either run `rcup` (the post-up hook installs missing plugins and cleans removed ones) or manually `nvim +PlugInstall +qa`. Existing plugins only move on an explicit `:PlugUpdate`, and nothing is pinned, so an upstream API removal shows up as a startup error after an update.
+The whole config is one file, `config/nvim/init.lua` (the old `init.vim` / `plugins.vim` are gone). Plugins are managed by neovim's built-in **`vim.pack`** (needs 0.12+); the `vim.pack.add({...})` list is at the top of `init.lua`. Exact revisions are pinned in `config/nvim/nvim-pack-lock.json`, which is tracked here and symlinked to `~/.config/nvim/` — neovim rewrites it in place, so a plugin change shows up as a diff in this repo and should be committed. Starting nvim (or `rcup`, whose post-up hook does a headless start) installs anything missing at the locked revision and never upgrades. Upgrade with `:lua vim.pack.update()` (`:write` accepts, `:quit` discards); undo one by checking out the old lockfile and running `:lua vim.pack.update(nil, { offline = true, target = 'lockfile' })`. Removing a plugin takes its line out of `init.lua` plus `:lua vim.pack.del({ 'name' })`.
 
 Leader is `,`. Language servers are turned on with `vim.lsp.enable(...)` (configs come from nvim-lspconfig); formatting goes through conform.nvim on `<space>f`. Neomake is installed for on-demand `:Neomake` / `:Neomake!` only, nothing runs on write.
 
