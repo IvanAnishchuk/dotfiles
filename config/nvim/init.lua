@@ -238,6 +238,10 @@ vim.keymap.set('n', '<Leader>f', fzf.files, { desc = 'Pick a file' })
 vim.keymap.set('n', '<Leader>g', fzf.live_grep, { desc = 'Grep the project' })
 vim.keymap.set('n', '<Leader>b', fzf.buffers, { desc = 'Pick an open buffer' })
 vim.keymap.set('n', '<Leader>h', fzf.helptags, { desc = 'Search help' })
+vim.keymap.set('n', '<Leader>d', fzf.diagnostics_workspace, { desc = 'Diagnostics in the project' })
+vim.keymap.set('n', '<Leader>s', fzf.lsp_document_symbols, { desc = 'Symbols in this file' })
+vim.keymap.set('n', '<Leader>/', fzf.blines, { desc = 'Search lines in this buffer' })
+vim.keymap.set('n', '<Leader>r', fzf.resume, { desc = 'Reopen the last picker' })
 
 -- Git change markers in the sign column. ]c / [c jump between changed hunks
 -- (in a diff window they keep their built-in meaning).
