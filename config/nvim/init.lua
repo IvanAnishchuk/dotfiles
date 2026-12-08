@@ -56,6 +56,8 @@ vim.pack.add({
 
   -- fuzzy picker for files, project grep, buffers and help
   gh('nvim-mini/mini.pick'),
+  -- popup listing the keys available after a prefix
+  gh('nvim-mini/mini.clue'),
 
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
@@ -250,8 +252,8 @@ vim.g.lean_config = { mappings = true }
 -- Global mappings.
 -- See `:help vim.diagnostic.*` for documentation on any of the below functions
 -- ([d / ]d are built-in defaults since 0.11.)
-vim.keymap.set('n', '<space>e', vim.diagnostic.open_float)
-vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist)
+vim.keymap.set('n', '<space>e', vim.diagnostic.open_float, { desc = 'Show diagnostic under cursor' })
+vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist, { desc = 'Diagnostics to location list' })
 
 -- Inlay hints: inferred types and parameter names drawn inline by the
 -- language server. Off until toggled.
@@ -267,28 +269,57 @@ vim.api.nvim_create_autocmd('LspAttach', {
     -- Buffer local mappings.
     -- See `:help vim.lsp.*` for documentation on any of the below functions
     -- (omnifunc and K = hover are set by neovim itself on attach.)
-    local opts = { buffer = ev.buf }
-    vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, opts)
-    vim.keymap.set('n', 'gd', vim.lsp.buf.definition, opts)
-    vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, opts)
-    vim.keymap.set('n', '<C-k>', vim.lsp.buf.signature_help, opts)
-    vim.keymap.set('n', '<space>wa', vim.lsp.buf.add_workspace_folder, opts)
-    vim.keymap.set('n', '<space>wr', vim.lsp.buf.remove_workspace_folder, opts)
-    vim.keymap.set('n', '<space>wl', function()
+    -- The descriptions are what the mini.clue popup shows.
+    local function map(mode, lhs, rhs, desc)
+      vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc })
+    end
+    map('n', 'gD', vim.lsp.buf.declaration, 'Go to declaration')
+    map('n', 'gd', vim.lsp.buf.definition, 'Go to definition')
+    map('n', 'gi', vim.lsp.buf.implementation, 'Go to implementation')
+    map('n', '<C-k>', vim.lsp.buf.signature_help, 'Signature help')
+    map('n', '<space>wa', vim.lsp.buf.add_workspace_folder, 'Add workspace folder')
+    map('n', '<space>wr', vim.lsp.buf.remove_workspace_folder, 'Remove workspace folder')
+    map('n', '<space>wl', function()
       print(vim.inspect(vim.lsp.buf.list_workspace_folders()))
-    end, opts)
-    vim.keymap.set('n', '<space>D', vim.lsp.buf.type_definition, opts)
-    vim.keymap.set('n', '<space>rn', vim.lsp.buf.rename, opts)
-    vim.keymap.set({ 'n', 'v' }, '<space>ca', vim.lsp.buf.code_action, opts)
+    end, 'List workspace folders')
+    map('n', '<space>D', vim.lsp.buf.type_definition, 'Go to type definition')
+    map('n', '<space>rn', vim.lsp.buf.rename, 'Rename symbol')
+    map({ 'n', 'v' }, '<space>ca', vim.lsp.buf.code_action, 'Code action')
     -- References are on neovim's built-in grr. A bare gr mapping used to
     -- live here, but it is a prefix of the built-in grn / gra / grr / gri /
     -- grt, so it either waited out 'timeoutlen' or (with nowait) hid them.
-    vim.keymap.set('n', '<space>f', function()
+    map('n', '<space>f', function()
       -- conform runs formatters_by_ft, and falls back to the language
       -- server's formatter for filetypes that have none configured
       require("conform").format({ bufnr = ev.buf, async = true, lsp_format = "fallback" })
-    end, opts)
+    end, 'Format buffer')
   end,
+})
+
+-- Key hints: after <Leader>, <Space>, g, [ or ] (and <C-w>), wait half a
+-- second and a popup lists the keys that can follow, with the descriptions
+-- given to the mappings above. Typing straight through never shows it.
+local miniclue = require('mini.clue')
+miniclue.setup({
+  triggers = {
+    { mode = { 'n', 'x' }, keys = '<Leader>' },
+    { mode = { 'n', 'x' }, keys = '<Space>' },
+    { mode = { 'n', 'x' }, keys = 'g' },
+    { mode = 'n', keys = '[' },
+    { mode = 'n', keys = ']' },
+    { mode = 'n', keys = '<C-w>' },
+  },
+  clues = {
+    miniclue.gen_clues.g(),
+    miniclue.gen_clues.square_brackets(),
+    miniclue.gen_clues.windows(),
+    { mode = 'n', keys = '<Space>w', desc = '+workspace folders' },
+    { mode = 'n', keys = '<Space>c', desc = '+code action' },
+    { mode = 'n', keys = '<Space>r', desc = '+rename' },
+    { mode = 'n', keys = '<Leader>c', desc = '+ctags' },
+    { mode = 'n', keys = '<Leader>ct', desc = 'Rebuild ctags' },
+  },
+  window = { delay = 500 },
 })
 
 -- Machine-private overrides, kept outside this repo (e.g. in
