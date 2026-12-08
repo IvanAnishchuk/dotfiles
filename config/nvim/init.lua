@@ -2,6 +2,21 @@
 -- files load after this file).
 vim.g.mapleader = ','
 
+-- Options. Everything not listed here is neovim's default.
+vim.o.undofile = true      -- undo history survives closing the file
+vim.o.ignorecase = true    -- case-insensitive search...
+vim.o.smartcase = true     -- ...unless the pattern has a capital letter
+vim.o.signcolumn = 'yes'   -- always there, so text doesn't shift when a diagnostic appears
+-- Indent with 4 spaces unless a filetype plugin says otherwise (make and go
+-- keep their tabs through their ftplugins).
+vim.o.expandtab = true
+vim.o.shiftwidth = 4
+vim.o.softtabstop = 4
+
+-- Print the diagnostic message next to the line it belongs to (off by
+-- default since 0.11; <space>e still opens the full text in a float).
+vim.diagnostic.config({ virtual_text = true })
+
 -- Plugins, managed by the built-in vim.pack (:help vim.pack).
 --
 -- Exact revisions are recorded in nvim-pack-lock.json next to this file,
