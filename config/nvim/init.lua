@@ -205,16 +205,23 @@ vim.api.nvim_create_autocmd('FileType', {
   callback = function(ev) pcall(vim.treesitter.start, ev.buf) end,
 })
 
--- Completion. The menu opens as you type. With the 'super-tab' preset <Tab>
--- accepts the highlighted item when the menu is open and inserts a normal
--- tab when it is closed. <C-n>/<C-p> or the arrows move, <C-e> dismisses,
--- <C-space> opens the menu or toggles the docs.
+-- Completion. The menu opens as you type. <Tab>/<S-Tab> (or <C-n>/<C-p>,
+-- or the arrows) roll through it, <C-e> dismisses, <C-space> opens the menu
+-- or toggles the docs.
 require('blink.cmp').setup({
   keymap = {
-    preset = 'super-tab',
-    -- the preset drops <C-y>; keep it as a second way to accept
-    ['<C-y>'] = { 'select_and_accept', 'fallback' },
+    preset = 'default',
+    -- <Tab> / <S-Tab> roll through the suggestions (and still jump between
+    -- snippet placeholders, or insert a normal tab, when the menu is closed)
+    ['<Tab>'] = { 'select_next', 'snippet_forward', 'fallback' },
+    ['<S-Tab>'] = { 'select_prev', 'snippet_backward', 'fallback' },
   },
+  -- Nothing is highlighted until the first <Tab>, and the highlighted item
+  -- is written into the buffer as you roll, so there is no separate accept
+  -- step: just keep typing. <C-y> confirms explicitly (needed for items
+  -- that do more than insert text, like auto-imports); <C-e> puts back
+  -- what you had typed.
+  completion = { list = { selection = { preselect = false, auto_insert = true } } },
   appearance = { nerd_font_variant = 'mono' },
   sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
   -- Uses the prebuilt Rust matcher that blink downloads for the release tag,

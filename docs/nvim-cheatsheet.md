@@ -11,7 +11,7 @@ a second: a popup lists what can follow.
 | Was | Now | What |
 |---|---|---|
 | `gr` | `grr` | References to the symbol under the cursor |
-| `<C-y>` only | `<Tab>` | Accept the highlighted completion (`<C-y>` still works; `<Tab>` is a normal tab when the menu is closed) |
+| `<C-x><C-o>` by request | menu opens as you type | `<Tab>` / `<S-Tab>` roll through the suggestions; keep typing to keep one (`<Tab>` is a normal tab when the menu is closed) |
 | `<space>f` formatted via the language server | `<space>f` runs conform | Python: ruff fixes + format. Others: their formatter, or the language server |
 | manual formatting | `:w` | Python, Rust and Go are formatted on save |
 | `:PlugUpdate` | `:lua vim.pack.update()` | Upgrade plugins; `:write` accepts, `:quit` discards |
@@ -32,16 +32,19 @@ quickfix list.
 
 ## Completion (blink.cmp)
 
-The menu opens by itself after a word character.
+The menu opens by itself after a word character. Nothing is selected until
+you press `<Tab>`. Each suggestion is written into the line as you roll, so
+there is no accept step: keep typing and it stays.
 
 | Key | What |
 |---|---|
-| `<Tab>` or `<C-y>` | Accept the highlighted item |
-| `<C-n>` / `<C-p>`, `<Down>` / `<Up>` | Move through the list |
-| `<C-e>` | Dismiss the menu |
+| `<Tab>` / `<S-Tab>` | Next / previous suggestion |
+| `<C-n>` / `<C-p>`, `<Down>` / `<Up>` | Same |
+| `<C-e>` | Dismiss the menu and put back what you typed |
+| `<C-y>` | Confirm explicitly (needed when an item also adds an import) |
 | `<C-space>` | Open the menu, or toggle the documentation window |
 | `<C-f>` / `<C-b>` | Scroll the documentation |
-| `<Tab>` / `<S-Tab>` | Inside a snippet: next / previous placeholder |
+| `<Tab>` / `<S-Tab>` | With the menu closed, inside a snippet: next / previous placeholder |
 
 ## Code navigation (language servers)
 
