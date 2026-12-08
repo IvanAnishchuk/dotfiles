@@ -61,6 +61,11 @@ vim.pack.add({
   -- popup listing the keys available after a prefix
   gh('nvim-mini/mini.clue'),
 
+  -- on trial: edit a directory like a buffer (-), and draw Markdown
+  -- headings / tables / code blocks in place (,m)
+  gh('stevearc/oil.nvim'),
+  gh('MeanderingProgrammer/render-markdown.nvim'),
+
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
   -- pins the enclosing function / class header to the top of the window
@@ -210,7 +215,7 @@ require('lualine').setup({
 -- missing ones in the background. max_jobs matters: the plugin's own default
 -- is 100 compiles at once, which is too much for this laptop.
 local ts_langs = {
-  'bash', 'cpp', 'go', 'javascript', 'json', 'python',
+  'bash', 'cpp', 'go', 'javascript', 'json', 'markdown_inline', 'python',
   'rust', 'solidity', 'toml', 'tsx', 'typescript', 'yaml',
 }
 require('nvim-treesitter').install(ts_langs, { max_jobs = 2 })
@@ -284,6 +289,18 @@ end, { desc = 'Next git hunk' })
 vim.keymap.set('n', '[c', function()
   if vim.wo.diff then vim.cmd.normal({ '[c', bang = true }) else gitsigns.nav_hunk('prev') end
 end, { desc = 'Previous git hunk' })
+
+-- On trial: oil.nvim. `-` opens the current file's directory as a buffer:
+-- edit the lines to rename, dd to delete, yy/p to copy, type a new line to
+-- create, then :w to apply (it asks before changing anything). <CR> opens,
+-- `-` again goes up a level. netrw stays the default for `nvim somedir`.
+require('oil').setup({ default_file_explorer = false })
+vim.keymap.set('n', '-', '<Cmd>Oil<CR>', { desc = 'Open the parent directory (oil)' })
+
+-- On trial: render-markdown.nvim. Off until toggled, so Markdown buffers
+-- look exactly as before unless asked.
+require('render-markdown').setup({ enabled = false })
+vim.keymap.set('n', '<Leader>m', '<Cmd>RenderMarkdown toggle<CR>', { desc = 'Toggle Markdown rendering' })
 
 -- Tests (vim-test). Runs in a terminal split inside neovim, so the output
 -- stays visible and scrollable; it picks the runner from the project
