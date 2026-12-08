@@ -65,6 +65,8 @@ vim.pack.add({
   -- headings / tables / code blocks in place (,m)
   gh('stevearc/oil.nvim'),
   gh('MeanderingProgrammer/render-markdown.nvim'),
+  -- on trial: ys / cs / ds to add, change, delete surrounding pairs
+  gh('kylechui/nvim-surround'),
 
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },

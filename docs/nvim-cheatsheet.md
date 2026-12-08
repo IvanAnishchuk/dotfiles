@@ -126,6 +126,24 @@ In oil: `<CR>` opens, `-` goes up a level. Edit a line to rename, `dd` to
 delete, `yy` / `p` to copy, type a new line to create. Nothing happens on
 disk until `:w`, and it asks first.
 
+## Surround (nvim-surround, on trial)
+
+Add, change or delete the pair of characters around some text. `.` repeats.
+
+| Key | What | Example |
+|---|---|---|
+| `ys` + motion + char | Add a pair around the motion | `ysiw)` on `hello` gives `(hello)` |
+| `yss` + char | Add a pair around the whole line | `yss)` on `x + y` gives `(x + y)` |
+| `S` + char (visual) | Add a pair around the selection | `S"` on `foo.bar` gives `"foo.bar"` |
+| `cs` + old + new | Change the pair | `cs"'` on `"hello"` gives `'hello'` |
+| `ds` + char | Delete the pair | `ds"` on `"hello"` gives `hello` |
+| `ysiwf` then a name, `<CR>` | Wrap in a function call | `len` on `value` gives `len(value)` |
+| `dsf` | Remove the function call | `len(value)` gives `value` |
+
+A closing bracket (`)`, `]`, `}`) adds a tight pair; an opening one (`(`,
+`[`, `{`) adds inner spaces, `( hello )`. `t` stands for an HTML tag, `f`
+for a function call.
+
 ## Plugins (vim.pack)
 
 | Command | What |
