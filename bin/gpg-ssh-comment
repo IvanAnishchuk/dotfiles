@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+r"""Set the pinentry comment on a single gpg-agent private-key file.
+
+When gpg-agent serves a key over the ssh protocol, the "(...)" text in the
+pinentry confirm dialog --
+
+    An ssh process requested the use of key
+      SHA256:....
+      ()                <-- this
+    Do you want to allow this?
+
+-- is a (comment ...) node stored inside that key's file.  Keys added with
+`ssh-add` get one for free; an OpenPGP key whose keygrip you put in `sshcontrol`
+by hand has none, so the prompt shows an unhelpful empty "()".  No gpg command
+sets this, so this tool edits the key file directly: it inserts, or replaces,
+one canonical (comment ...) node and leaves the key blob untouched.  It handles
+both key-file formats gpg writes -- the old raw canonical S-expression and the
+newer extended format (a "Created:"/"Key:" header wrapping an advanced
+S-expression) -- writes a timestamped .bak-<ts> beside the file first, and
+refuses anything that doesn't parse as one balanced S-expression, so it never
+mangles an unexpected file.
+
+    gpg-ssh-comment <keyfile> "<comment>"
+
+Passing an empty comment ("") removes an existing node.
+
+FINDING THE KEY FILE
+    Key files live in $GNUPGHOME/private-keys-v1.d/<KEYGRIP>.key
+    (GNUPGHOME defaults to ~/.gnupg).  To get the keygrip of the subkey you
+    care about:
+
+        gpg -K --with-keygrip
+
+    and read the "Keygrip = ..." line under the subkey (the [A] auth subkey is
+    the one used for ssh).  Or, to match what ssh actually asked for, map the
+    SHA256 fingerprint in the pinentry prompt to a keygrip with:
+
+        gpg-connect-agent 'KEYINFO --ssh-list --ssh-fpr' /bye
+        ssh-add -l        # shows fingerprint + current comment
+
+    Example:
+        gpg-ssh-comment ~/.gnupg/private-keys-v1.d/07E5...682.key \
+            "Ivan Anishchuk <ivan@example.net> (rsa auth)"
+
+MAKING IT TAKE EFFECT
+    gpg-agent caches keys, so the edit shows up only after the agent re-reads
+    them.  Relogin, or restart the agent (drops cached passphrases -- you'll be
+    re-prompted once):
+
+        gpgconf --kill gpg-agent      # relaunches automatically on next use
+
+    Verify with `ssh-add -l` (the comment column) or a real `ssh <host>`.
+
+CAVEAT
+    The comment lives in the private-key file.  Normal signing and OpenPGP
+    expiry extension leave it alone, but a passphrase change
+    (`gpg --edit-key ... passwd`) or `keytocard` rewrites the file and silently
+    drops it -- just run this again afterwards.
+"""
+import argparse
+import os
+import re
+import shutil
+import sys
+import time
+
+
+def sexp_span(data: bytes):
+    """(start, end) of the S-expression inside a key file, or None.  Handles the
+    extended format (skip past the "Key:" header field to the first "(") and the
+    old raw canonical format (whole file).  end is exclusive, at the last ")"."""
+    m = re.search(rb"(?:^|\n)Key:", data)
+    start = data.find(b"(", m.end() if m else 0)
+    end = data.rfind(b")")
+    if start < 0 or end < start:
+        return None
+    return start, end + 1
+
+
+def scan_sexp(s: bytes) -> bool:
+    """True iff s is exactly one balanced S-expression, in either canonical
+    (length-prefixed) or advanced form, ignoring surrounding whitespace."""
+    i, n, depth, started = 0, len(s), 0, False
+    while i < n:
+        c = s[i:i + 1]
+        if c.isspace():
+            i += 1
+        elif c == b"(":
+            depth += 1
+            started = True
+            i += 1
+        elif c == b")":
+            depth -= 1
+            i += 1
+            if depth < 0:
+                return False
+            if depth == 0:
+                return started and s[i:].strip() == b""
+        elif c == b'"':                       # quoted string
+            i += 1
+            while i < n and s[i:i + 1] != b'"':
+                i += 2 if s[i:i + 1] == b"\\" else 1
+            if i >= n:
+                return False
+            i += 1
+        elif c in (b"#", b"|"):               # hex / base64
+            j = s.find(c, i + 1)
+            if j < 0:
+                return False
+            i = j + 1
+        elif c == b"[":                        # display hint
+            j = s.find(b"]", i + 1)
+            if j < 0:
+                return False
+            i = j + 1
+        elif c.isdigit():                      # canonical <len>:<bytes>
+            j = i
+            while j < n and s[j:j + 1].isdigit():
+                j += 1
+            if s[j:j + 1] == b":":
+                end = j + 1 + int(s[i:j])
+                if end > n:
+                    return False
+                i = end
+            else:
+                i = j
+        else:                                  # bare token
+            j = i
+            while j < n and not s[j:j + 1].isspace() and s[j:j + 1] not in b'()[]"#|':
+                j += 1
+            if j == i:
+                return False
+            i = j
+    return depth == 0 and started
+
+
+def validate(data: bytes) -> bool:
+    span = sexp_span(data)
+    return bool(span) and scan_sexp(data[span[0]:span[1]])
+
+
+def locate_comment(data: bytes):
+    """(start, end) of a canonical (comment ...) node this tool writes, or None.
+    Trailing bytes after end are not this node's (they close outer lists)."""
+    key = b"(7:comment"
+    start = data.find(key)
+    if start < 0:
+        return None
+    i = j = start + len(key)
+    while j < len(data) and data[j:j + 1].isdigit():
+        j += 1
+    if j == i or data[j:j + 1] != b":":
+        return None
+    end = j + 1 + int(data[i:j])
+    if data[end:end + 1] != b")":
+        return None
+    return start, end + 1
+
+
+def has_advanced_comment(data: bytes) -> bool:
+    """An existing advanced-form (comment "...") node, which we don't rewrite."""
+    return re.search(rb"\(\s*comment\b", data) is not None
+
+
+def main():
+    p = argparse.ArgumentParser(
+        prog="gpg-ssh-comment",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("keyfile", help="path to a private-keys-v1.d/<keygrip>.key file")
+    p.add_argument("comment", help='comment text (empty "" removes it)')
+    args = p.parse_args()
+
+    try:
+        data = open(args.keyfile, "rb").read()
+    except OSError as e:
+        sys.exit(f"gpg-ssh-comment: {e}")
+    span = sexp_span(data)
+    if not span or not scan_sexp(data[span[0]:span[1]]):
+        sys.exit("gpg-ssh-comment: file does not parse as one balanced "
+                 "S-expression; refusing to edit")
+
+    loc = locate_comment(data)
+    if loc is None and has_advanced_comment(data):
+        sys.exit("gpg-ssh-comment: file already has an advanced-form (comment ...) "
+                 "node; edit it by hand rather than risk a duplicate")
+    if args.comment == "":
+        if not loc:
+            print("no comment node present; nothing to do")
+            return
+        new, action = data[:loc[0]] + data[loc[1]:], "removed comment"
+    else:
+        raw = args.comment.encode()
+        node = b"(7:comment%d:%s)" % (len(raw), raw)
+        if loc:
+            new, action = data[:loc[0]] + node + data[loc[1]:], "replaced comment"
+        else:
+            idx = span[1] - 1  # insert before the S-expression's final ")"
+            new, action = data[:idx] + node + data[idx:], "added comment"
+
+    if not validate(new):
+        sys.exit("gpg-ssh-comment: result would not be a valid S-expression; refusing")
+
+    bak = args.keyfile + ".bak-" + time.strftime("%Y%m%dT%H%M%S")
+    seq = 0
+    while os.path.exists(bak):  # don't clobber an earlier backup (same-second re-run)
+        seq += 1
+        bak = f"{args.keyfile}.bak-{time.strftime('%Y%m%dT%H%M%S')}.{seq}"
+    shutil.copy2(args.keyfile, bak)
+    tmp = args.keyfile + ".newtmp"
+    with open(tmp, "wb") as f:
+        f.write(new)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, args.keyfile)
+
+    print(f"{action}: {args.keyfile}")
+    print(f"backup: {bak}")
+    print("restart the agent to apply: gpgconf --kill gpg-agent")
+
+
+if __name__ == "__main__":
+    main()
