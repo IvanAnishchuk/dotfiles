@@ -1,3 +1,7 @@
+-- Leader has to be set before any <Leader> mapping is defined (plugin/*.vim
+-- files load after this file).
+vim.g.mapleader = ','
+
 -- Plug
 local vim = vim
 local Plug = vim.fn['plug#']
@@ -8,7 +12,7 @@ vim.call('plug#begin')
 
 -- git
 Plug('tpope/vim-fugitive')
--- build/lint
+-- build/lint (run on demand with :Neomake / :Neomake!, no automake)
 Plug('neomake/neomake')
 -- test
 Plug('vim-test/vim-test')
@@ -56,12 +60,16 @@ vim.call('plug#end')
 vim.lsp.enable('ty')
 vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
+vim.lsp.enable('clangd')
+vim.lsp.enable('rust_analyzer')
 
 require("conform").setup({
   formatters_by_ft = {
     --lua = { "stylua" },
     -- Conform will run multiple formatters sequentially
-    python = { "ruff" },
+    -- lint fixes first, then the formatter ("ruff" alone is a deprecated
+    -- alias for ruff_fix and does not format)
+    python = { "ruff_fix", "ruff_format" },
     -- You can customize some of the format options for the filetype (:help conform.format)
     rust = { "rustfmt", lsp_format = "fallback" },
     -- Conform will run the first available formatter
@@ -128,9 +136,8 @@ vim.g.lean_config = { mappings = true }
 
 -- Global mappings.
 -- See `:help vim.diagnostic.*` for documentation on any of the below functions
+-- ([d / ]d are built-in defaults since 0.11.)
 vim.keymap.set('n', '<space>e', vim.diagnostic.open_float)
-vim.keymap.set('n', '[d', vim.diagnostic.goto_prev)
-vim.keymap.set('n', ']d', vim.diagnostic.goto_next)
 vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist)
 
 -- Use LspAttach autocommand to only map the following keys
@@ -138,15 +145,12 @@ vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist)
 vim.api.nvim_create_autocmd('LspAttach', {
   group = vim.api.nvim_create_augroup('UserLspConfig', {}),
   callback = function(ev)
-    -- Enable completion triggered by <c-x><c-o>
-    vim.bo[ev.buf].omnifunc = 'v:lua.vim.lsp.omnifunc'
-
     -- Buffer local mappings.
     -- See `:help vim.lsp.*` for documentation on any of the below functions
+    -- (omnifunc and K = hover are set by neovim itself on attach.)
     local opts = { buffer = ev.buf }
     vim.keymap.set('n', 'gD', vim.lsp.buf.declaration, opts)
     vim.keymap.set('n', 'gd', vim.lsp.buf.definition, opts)
-    vim.keymap.set('n', 'K', vim.lsp.buf.hover, opts)
     vim.keymap.set('n', 'gi', vim.lsp.buf.implementation, opts)
     vim.keymap.set('n', '<C-k>', vim.lsp.buf.signature_help, opts)
     vim.keymap.set('n', '<space>wa', vim.lsp.buf.add_workspace_folder, opts)
@@ -159,8 +163,9 @@ vim.api.nvim_create_autocmd('LspAttach', {
     vim.keymap.set({ 'n', 'v' }, '<space>ca', vim.lsp.buf.code_action, opts)
     vim.keymap.set('n', 'gr', vim.lsp.buf.references, opts)
     vim.keymap.set('n', '<space>f', function()
-      vim.lsp.buf.format { async = true }
-      -- require("conform").format({ bufnr = opts.buffer })
+      -- conform runs formatters_by_ft, and falls back to the language
+      -- server's formatter for filetypes that have none configured
+      require("conform").format({ bufnr = ev.buf, async = true, lsp_format = "fallback" })
     end, opts)
   end,
 })

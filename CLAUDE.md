@@ -41,9 +41,9 @@ Every major config file sources a `.local` sibling if present, so machine-privat
 
 ## Neovim
 
-Plugin manager is **vim-plug**; plugin list lives in `config/nvim/plugins.vim`. After changing it, either run `rcup` (the post-up hook will reinstall) or manually `nvim +PlugInstall +qa`. `init.vim` pins `g:python3_host_prog` / `g:python_host_prog` to virtualenv paths under `~/.local/share/virtualenvs/py3-*` and `py2-*` — these are the envs created by `repo/sync.sh` and the hash suffix is machine-specific, so it may need updating on a new host.
+The whole config is one file, `config/nvim/init.lua` (the old `init.vim` / `plugins.vim` are gone). Plugin manager is **vim-plug**; the `Plug(...)` list is at the top of `init.lua`. After changing it, either run `rcup` (the post-up hook installs missing plugins and cleans removed ones) or manually `nvim +PlugInstall +qa`. Existing plugins only move on an explicit `:PlugUpdate`, and nothing is pinned, so an upstream API removal shows up as a startup error after an update.
 
-Leader is `,`. `jk` is mapped to `<Esc>` in insert mode. Arrow keys are deliberately disabled in normal mode. `:Neomake` runs on every write. Save-on-`:q` is on via `set autowrite`.
+Leader is `,`. Language servers are turned on with `vim.lsp.enable(...)` (configs come from nvim-lspconfig); formatting goes through conform.nvim on `<space>f`. Neomake is installed for on-demand `:Neomake` / `:Neomake!` only, nothing runs on write.
 
 ## Git template
 
