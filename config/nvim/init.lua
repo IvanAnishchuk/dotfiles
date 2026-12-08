@@ -154,6 +154,8 @@ require("conform").setup({
     -- You can customize some of the format options for the filetype (:help conform.format)
     rust = { "rustfmt", lsp_format = "fallback" },
     go = { "gofmt" },
+    -- <space>f only, not on save: not every Solidity project is forge-fmt clean
+    solidity = { "forge_fmt" },
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
