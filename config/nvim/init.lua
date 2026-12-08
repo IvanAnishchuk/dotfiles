@@ -53,6 +53,8 @@ vim.pack.add({
 
   -- colorscheme
   gh('folke/tokyonight.nvim'),
+  -- statusline
+  gh('nvim-lualine/lualine.nvim'),
 
   -- fuzzy picker for files, project grep, buffers and help
   gh('ibhagwan/fzf-lua'),
@@ -181,6 +183,26 @@ require("conform").setup({
 -- Colorscheme. Plain 'tokyonight' is the moon variant; the others are
 -- tokyonight-night (darkest), tokyonight-storm and tokyonight-day (light).
 vim.cmd.colorscheme('tokyonight')
+
+-- Statusline: mode | git branch, changed lines, diagnostic counts | file path
+-- ... active language servers, filetype | position. Colours follow the
+-- colorscheme. Plain separators, so only the small icons need a Nerd Font.
+vim.o.showmode = false  -- the statusline shows the mode already
+require('lualine').setup({
+  options = {
+    theme = 'auto',
+    component_separators = '|',
+    section_separators = '',
+  },
+  sections = {
+    lualine_a = { 'mode' },
+    lualine_b = { 'branch', 'diff', 'diagnostics' },
+    lualine_c = { { 'filename', path = 1 } },
+    lualine_x = { 'lsp_status', 'filetype' },
+    lualine_y = { 'progress' },
+    lualine_z = { 'location' },
+  },
+})
 
 -- Tree-sitter highlighting. Neovim ships parsers for C, Lua, Markdown and
 -- Vimscript; nvim-treesitter builds the rest with cc and the tree-sitter CLI.
