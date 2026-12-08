@@ -120,6 +120,21 @@ require("conform").setup({
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
+  -- Format on :w, for Python and Rust only. Python gets ruff_format alone
+  -- here: ruff_fix also deletes unused imports, which is wrong halfway
+  -- through an edit (<space>f still runs both). Returning nil skips it.
+  -- Switch off with :let g:autoformat = v:false (everywhere) or
+  -- :let b:autoformat = v:false (this buffer).
+  format_on_save = function(bufnr)
+    if vim.g.autoformat == false or vim.b[bufnr].autoformat == false then return nil end
+    local ft = vim.bo[bufnr].filetype
+    if ft == 'python' then
+      return { formatters = { 'ruff_format' }, timeout_ms = 1000 }
+    elseif ft == 'rust' then
+      return { timeout_ms = 1000, lsp_format = 'fallback' }
+    end
+    return nil
+  end,
 })
 
 -- Colorscheme. Plain 'tokyonight' is the moon variant; the others are
