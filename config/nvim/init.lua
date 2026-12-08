@@ -64,6 +64,15 @@ vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
 vim.lsp.enable('rust_analyzer')
 
+-- Solidity: Foundry ships its own language server. nvim-lspconfig has no
+-- config for it, so define one here.
+vim.lsp.config('forge_lsp', {
+  cmd = { 'forge', 'lsp', '--stdio' },
+  filetypes = { 'solidity' },
+  root_markers = { 'foundry.toml', '.git' },
+})
+vim.lsp.enable('forge_lsp')
+
 require("conform").setup({
   formatters_by_ft = {
     --lua = { "stylua" },
