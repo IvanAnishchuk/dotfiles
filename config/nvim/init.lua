@@ -49,6 +49,9 @@ vim.pack.add({
 
   gh('Julian/lean.nvim'),
 
+  -- fuzzy picker for files, project grep, buffers and help
+  gh('nvim-mini/mini.pick'),
+
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
 
@@ -152,6 +155,15 @@ require('blink.cmp').setup({
   -- and warns (then falls back to Lua) if it can't get one.
   fuzzy = { implementation = 'prefer_rust_with_warning' },
 })
+
+-- Picker. Type to narrow, <CR> opens, <C-n>/<C-p> move, <Esc> closes.
+-- Files and grep both go through rg, so they respect .gitignore.
+local pick = require('mini.pick')
+pick.setup()
+vim.keymap.set('n', '<Leader>f', pick.builtin.files, { desc = 'Pick a file' })
+vim.keymap.set('n', '<Leader>g', pick.builtin.grep_live, { desc = 'Grep the project' })
+vim.keymap.set('n', '<Leader>b', pick.builtin.buffers, { desc = 'Pick an open buffer' })
+vim.keymap.set('n', '<Leader>h', pick.builtin.help, { desc = 'Search help' })
 
 -- Coverage gutter marks. setup() is what creates :Coverage, :CoverageToggle
 -- and :CoverageSummary; they read an existing report (.coverage, lcov.info).

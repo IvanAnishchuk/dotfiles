@@ -13,6 +13,10 @@
       "rev": "c5ee3a933a349dbda2c33f687481745c48b0d093",
       "src": "https://github.com/Julian/lean.nvim"
     },
+    "mini.pick": {
+      "rev": "da1e0a2ffc88e25a69261624668f11b48268146b",
+      "src": "https://github.com/nvim-mini/mini.pick"
+    },
     "neomake": {
       "rev": "584f882b9f991245374e7e7d7d1f78bae90b7a35",
       "src": "https://github.com/neomake/neomake"
