@@ -98,6 +98,9 @@ vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
 vim.lsp.enable('rust_analyzer')
+vim.lsp.enable('gopls')
+vim.lsp.enable('bashls')  -- also runs shellcheck and reports its findings
+vim.lsp.enable('ts_ls')   -- JavaScript and TypeScript
 
 -- Solidity: Foundry ships its own language server. nvim-lspconfig has no
 -- config for it, so define one here.
