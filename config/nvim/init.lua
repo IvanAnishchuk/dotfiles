@@ -61,6 +61,8 @@ vim.pack.add({
 
   -- tree-sitter parsers for syntax highlighting
   { src = gh('nvim-treesitter/nvim-treesitter'), version = 'main' },
+  -- pins the enclosing function / class header to the top of the window
+  gh('nvim-treesitter/nvim-treesitter-context'),
 
   -- feels a little strange lol
   --gh('github/copilot.vim'),
@@ -206,6 +208,11 @@ vim.api.nvim_create_autocmd('PackChanged', {
 vim.api.nvim_create_autocmd('FileType', {
   callback = function(ev) pcall(vim.treesitter.start, ev.buf) end,
 })
+
+-- Sticky context: when the header of the function or class you are in has
+-- scrolled off, keep it pinned at the top of the window (3 lines at most).
+-- :TSContext toggle switches it off and on.
+require('treesitter-context').setup({ max_lines = 3 })
 
 -- Completion. The menu opens as you type. <Tab>/<S-Tab> (or <C-n>/<C-p>,
 -- or the arrows) roll through it, <C-e> dismisses, <C-space> opens the menu
