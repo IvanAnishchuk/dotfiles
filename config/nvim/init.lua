@@ -75,7 +75,18 @@ vim.pack.add({
 -- Language servers. Each name is a config shipped by nvim-lspconfig; the
 -- server starts when a matching filetype is opened. Per-server settings go
 -- in a vim.lsp.config('<name>', { ... }) call before the enable line.
-vim.lsp.enable('ty')
+-- Python: basedpyright (the pyright fork) for types, completion and
+-- navigation; ruff for lint and formatting. 'standard' is plain pyright's
+-- level of strictness; basedpyright's own default flags far more. A project's
+-- pyproject.toml / pyrightconfig.json overrides this. mypy stays the second
+-- opinion, on demand: :Neomake mypy
+-- (ty was here before; it is still too young to be the main checker.)
+vim.lsp.config('basedpyright', {
+  settings = {
+    basedpyright = { analysis = { typeCheckingMode = 'standard' } },
+  },
+})
+vim.lsp.enable('basedpyright')
 vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
