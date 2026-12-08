@@ -80,8 +80,39 @@ vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
 vim.lsp.enable('rust_analyzer')
+-- gopls and ts_ls only compute inlay hints when asked to; whether they are
+-- shown is the <Leader>i toggle further down.
+vim.lsp.config('gopls', {
+  settings = {
+    gopls = {
+      hints = {
+        assignVariableTypes = true,
+        compositeLiteralFields = true,
+        constantValues = true,
+        functionTypeParameters = true,
+        parameterNames = true,
+        rangeVariableTypes = true,
+      },
+    },
+  },
+})
 vim.lsp.enable('gopls')
 vim.lsp.enable('bashls')  -- also runs shellcheck and reports its findings
+
+local ts_inlay_hints = {
+  includeInlayParameterNameHints = 'all',
+  includeInlayFunctionParameterTypeHints = true,
+  includeInlayVariableTypeHints = true,
+  includeInlayPropertyDeclarationTypeHints = true,
+  includeInlayFunctionLikeReturnTypeHints = true,
+  includeInlayEnumMemberValueHints = true,
+}
+vim.lsp.config('ts_ls', {
+  settings = {
+    typescript = { inlayHints = ts_inlay_hints },
+    javascript = { inlayHints = ts_inlay_hints },
+  },
+})
 vim.lsp.enable('ts_ls')   -- JavaScript and TypeScript
 
 -- Solidity: Foundry ships its own language server. nvim-lspconfig has no
@@ -203,6 +234,12 @@ vim.g.lean_config = { mappings = true }
 -- ([d / ]d are built-in defaults since 0.11.)
 vim.keymap.set('n', '<space>e', vim.diagnostic.open_float)
 vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist)
+
+-- Inlay hints: inferred types and parameter names drawn inline by the
+-- language server. Off until toggled.
+vim.keymap.set('n', '<Leader>i', function()
+  vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())
+end, { desc = 'Toggle inlay hints' })
 
 -- Use LspAttach autocommand to only map the following keys
 -- after the language server attaches to the current buffer
