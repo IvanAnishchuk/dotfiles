@@ -18,6 +18,7 @@
 	lost = log --stat
 	pf = push --force-with-lease
 	st = status
+	; I don't use most of these below
 	up = pull --rebase
 	pur = pull --rebase
 	unpull = reset --hard HEAD@{1}
@@ -30,6 +31,7 @@
 	; prune only mine (override if use more than one identity)
 	prunebranches = !git prunebranchesby $(git config user.email)
 	oldest-ancestor = !bash -c 'diff -u <(git rev-list --first-parent "${1:-master}") <(git rev-list --first-parent "${2:-HEAD}") | sed -ne \"s/^ //p\" | head -1'
+	;
 	; --- repo-orientation snapshots (resume / diff-prep; replaces the compound cd && echo && git one-liner) ---
 	; TODO: next iteration may graduate these to a richer python helper under
 	;       ~/.claude/scripts/ (e.g. folding in `gh pr view` PR state) — aliases first.
@@ -67,9 +69,11 @@
 	path = ~/.config/git/config.local
 #[gpg]
 #	program = gpg
-[credential "https://github.com"]
-	helper = 
-	helper = !/usr/bin/gh auth git-credential
-[credential "https://gist.github.com"]
-	helper = 
-	helper = !/usr/bin/gh auth git-credential
+#[credential "https://github.com"]
+#	helper = 
+#	helper = !/usr/bin/gh auth git-credential
+#[credential "https://gist.github.com"]
+#	helper = 
+#	helper = !/usr/bin/gh auth git-credential
+#[safe]
+#	directory = /etc/portage
