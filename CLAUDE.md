@@ -43,7 +43,9 @@ Every major config file sources a `.local` sibling if present, so machine-privat
 
 The whole config is one file, `config/nvim/init.lua` (the old `init.vim` / `plugins.vim` are gone). Plugins are managed by neovim's built-in **`vim.pack`** (needs 0.12+); the `vim.pack.add({...})` list is at the top of `init.lua`. Exact revisions are pinned in `config/nvim/nvim-pack-lock.json`, which is tracked here and symlinked to `~/.config/nvim/` — neovim rewrites it in place, so a plugin change shows up as a diff in this repo and should be committed. Starting nvim (or `rcup`, whose post-up hook does a headless start) installs anything missing at the locked revision and never upgrades. Upgrade with `:lua vim.pack.update()` (`:write` accepts, `:quit` discards); undo one by checking out the old lockfile and running `:lua vim.pack.update(nil, { offline = true, target = 'lockfile' })`. Removing a plugin takes its line out of `init.lua` plus `:lua vim.pack.del({ 'name' })`.
 
-Leader is `,`. Language servers are turned on with `vim.lsp.enable(...)` (configs come from nvim-lspconfig); formatting goes through conform.nvim on `<space>f`. Neomake is installed for on-demand `:Neomake` / `:Neomake!` only, nothing runs on write.
+Leader is `,`. Language servers are turned on with `vim.lsp.enable(...)` (configs come from nvim-lspconfig; Solidity uses a local `forge lsp` config). Formatting goes through conform.nvim: `<space>f` on demand, and on save for Python and Rust only (`g:autoformat = v:false` turns that off). Completion is blink.cmp with `<Tab>` to accept. mini.pick is on `,f` (files), `,g` (grep), `,b` (buffers), `,h` (help); gitsigns uses `]c` / `[c`. Neomake is installed for on-demand `:Neomake` / `:Neomake!` only.
+
+Tree-sitter parsers beyond the bundled ones are built by nvim-treesitter from the `ts_langs` list in `init.lua`. Keep `max_jobs = 2` on its `install`/`update` calls: the plugin's default is 100 parallel compiles. The completion icons need a Nerd Font (`media-fonts/symbols-nerd-font` on Gentoo).
 
 ## Git template
 
