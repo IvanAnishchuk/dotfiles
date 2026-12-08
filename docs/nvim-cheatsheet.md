@@ -187,4 +187,5 @@ the old lockfile out of git, restart, then
 |---|---|
 | `:Coverage`, `:CoverageToggle`, `:CoverageSummary` | Coverage marks from an existing report |
 | `:colorscheme tokyonight-night` | Darker variant (also `-storm`, `-moon`, `-day`) |
+| `:set nonumber` / `:set relativenumber` | Line numbers are on; hide them, or count from the cursor |
 | `~/.config/nvim/local.lua` | Machine-private overrides, loaded last |

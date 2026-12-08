@@ -7,6 +7,7 @@ vim.o.undofile = true      -- undo history survives closing the file
 vim.o.ignorecase = true    -- case-insensitive search...
 vim.o.smartcase = true     -- ...unless the pattern has a capital letter
 vim.o.signcolumn = 'yes'   -- always there, so text doesn't shift when a diagnostic appears
+vim.o.number = true        -- line numbers (add relativenumber in local.lua if wanted)
 -- Indent with 4 spaces unless a filetype plugin says otherwise (make and go
 -- keep their tabs through their ftplugins).
 vim.o.expandtab = true
