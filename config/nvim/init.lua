@@ -102,10 +102,11 @@ require("conform").setup({
     python = { "ruff_fix", "ruff_format" },
     -- You can customize some of the format options for the filetype (:help conform.format)
     rust = { "rustfmt", lsp_format = "fallback" },
+    go = { "gofmt" },
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
-  -- Format on :w, for Python and Rust only. Python gets ruff_format alone
+  -- Format on :w, for Python, Rust and Go only. Python gets ruff_format alone
   -- here: ruff_fix also deletes unused imports, which is wrong halfway
   -- through an edit (<space>f still runs both). Returning nil skips it.
   -- Switch off with :let g:autoformat = v:false (everywhere) or
@@ -115,7 +116,7 @@ require("conform").setup({
     local ft = vim.bo[bufnr].filetype
     if ft == 'python' then
       return { formatters = { 'ruff_format' }, timeout_ms = 1000 }
-    elseif ft == 'rust' then
+    elseif ft == 'rust' or ft == 'go' then
       return { timeout_ms = 1000, lsp_format = 'fallback' }
     end
     return nil
