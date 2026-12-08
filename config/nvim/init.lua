@@ -51,6 +51,9 @@ vim.pack.add({
 
   gh('Julian/lean.nvim'),
 
+  -- colorscheme
+  gh('folke/tokyonight.nvim'),
+
   -- fuzzy picker for files, project grep, buffers and help
   gh('nvim-mini/mini.pick'),
 
@@ -118,6 +121,10 @@ require("conform").setup({
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
 })
+
+-- Colorscheme. Plain 'tokyonight' is the moon variant; the others are
+-- tokyonight-night (darkest), tokyonight-storm and tokyonight-day (light).
+vim.cmd.colorscheme('tokyonight')
 
 -- Tree-sitter highlighting. Neovim ships parsers for C, Lua, Markdown and
 -- Vimscript; nvim-treesitter builds the rest with cc and the tree-sitter CLI.
