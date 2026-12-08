@@ -210,7 +210,11 @@ vim.api.nvim_create_autocmd('FileType', {
 -- tab when it is closed. <C-n>/<C-p> or the arrows move, <C-e> dismisses,
 -- <C-space> opens the menu or toggles the docs.
 require('blink.cmp').setup({
-  keymap = { preset = 'super-tab' },
+  keymap = {
+    preset = 'super-tab',
+    -- the preset drops <C-y>; keep it as a second way to accept
+    ['<C-y>'] = { 'select_and_accept', 'fallback' },
+  },
   appearance = { nerd_font_variant = 'mono' },
   sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
   -- Uses the prebuilt Rust matcher that blink downloads for the release tag,
