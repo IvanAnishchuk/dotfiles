@@ -55,7 +55,7 @@ vim.pack.add({
   gh('folke/tokyonight.nvim'),
 
   -- fuzzy picker for files, project grep, buffers and help
-  gh('nvim-mini/mini.pick'),
+  gh('ibhagwan/fzf-lua'),
   -- popup listing the keys available after a prefix
   gh('nvim-mini/mini.clue'),
 
@@ -218,14 +218,15 @@ require('blink.cmp').setup({
   fuzzy = { implementation = 'prefer_rust_with_warning' },
 })
 
--- Picker. Type to narrow, <CR> opens, <C-n>/<C-p> move, <Esc> closes.
--- Files and grep both go through rg, so they respect .gitignore.
-local pick = require('mini.pick')
-pick.setup()
-vim.keymap.set('n', '<Leader>f', pick.builtin.files, { desc = 'Pick a file' })
-vim.keymap.set('n', '<Leader>g', pick.builtin.grep_live, { desc = 'Grep the project' })
-vim.keymap.set('n', '<Leader>b', pick.builtin.buffers, { desc = 'Pick an open buffer' })
-vim.keymap.set('n', '<Leader>h', pick.builtin.help, { desc = 'Search help' })
+-- Picker (fzf-lua; needs the fzf binary, and uses rg for file lists and
+-- grep, so both respect .gitignore). Type to narrow, <CR> opens, <C-v> /
+-- <C-s> / <C-t> open in a vertical split / split / tab, <Esc> closes.
+local fzf = require('fzf-lua')
+fzf.setup({})
+vim.keymap.set('n', '<Leader>f', fzf.files, { desc = 'Pick a file' })
+vim.keymap.set('n', '<Leader>g', fzf.live_grep, { desc = 'Grep the project' })
+vim.keymap.set('n', '<Leader>b', fzf.buffers, { desc = 'Pick an open buffer' })
+vim.keymap.set('n', '<Leader>h', fzf.helptags, { desc = 'Search help' })
 
 -- Git change markers in the sign column. ]c / [c jump between changed hunks
 -- (in a diff window they keep their built-in meaning).
