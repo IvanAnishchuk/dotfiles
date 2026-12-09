@@ -18,9 +18,8 @@
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
     "lean.nvim": {
-      "rev": "e2b4c5f77c7ac17862669d41b0a6ecc813b8f772",
-      "src": "https://github.com/IvanAnishchuk/lean.nvim",
-      "version": "'ivan'"
+      "rev": "1fe33466ea84d4ece58559f44e08af47235c0d4f",
+      "src": "https://github.com/IvanAnishchuk/lean.nvim"
     },
     "lualine.nvim": {
       "rev": "221ce6b2d999187044529f49da6554a92f740a96",

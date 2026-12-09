@@ -189,7 +189,9 @@ typed: `abbreviations = { mappings = { ['<Tab>'] = false } }` in
 
 The menu, `\a`, `\l`, the two project commands, that option, the scrollbar
 marks and Tab-rolls-here come from my fork of lean.nvim
-(`~/src/IvanAnishchuk/lean.nvim`, branch `ivan`).
+(`~/src/IvanAnishchuk/lean.nvim`; its README lists what it adds, and
+`:help lean.blink`, `lean.loogle`, `lean.project`, `lean.satellite` cover the
+Lua side).
 
 ## LaTeX (VimTeX + texlab)
 

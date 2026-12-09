@@ -50,13 +50,11 @@ vim.pack.add({
   { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
   gh('stevearc/conform.nvim'),
 
-  -- My fork of Julian/lean.nvim (clone: ~/src/IvanAnishchuk/lean.nvim). The
-  -- 'ivan' branch is upstream main plus three topic branches: the satellite
-  -- handler fix, the blink.cmp abbreviation source, and the abbreviation
-  -- picker. To pick up upstream changes, merge upstream/main into 'ivan'
-  -- there and push, then vim.pack.update(). Go back to gh('Julian/lean.nvim')
-  -- once upstream has all three.
-  { src = gh('IvanAnishchuk/lean.nvim'), version = 'ivan' },
+  -- My fork of Julian/lean.nvim (clone: ~/src/IvanAnishchuk/lean.nvim). Its
+  -- main is upstream main plus my topic branches; its README lists them. To
+  -- pick up upstream changes, merge upstream/main into main there and push,
+  -- then vim.pack.update({ 'lean.nvim' }).
+  gh('IvanAnishchuk/lean.nvim'),
 
   -- colorscheme
   gh('folke/tokyonight.nvim'),
