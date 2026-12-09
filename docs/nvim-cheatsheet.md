@@ -165,6 +165,10 @@ Lean file by itself. Press `\` and wait for the popup to see these keys.
 | `gs` | Cycle the word under the cursor: `simp` / `simp?`, `exact` / `refine`, ... (switch.vim, on trial) |
 | `\a` | Search all abbreviations by name or by symbol; Enter inserts the symbol |
 | `\\` | Show how to type the symbol under the cursor |
+| `\l` | Search Loogle: asks for a query, lists results with a preview; Enter inserts the name |
+| `:LeanLoogle Nat, _ + _` | The same with the query given up front |
+| `:LeanBuild [targets]` | `lake build` at the project root, output in a split at the bottom (uses every core) |
+| `:LeanFetchCache` | `lake exe cache get`: download Mathlib's prebuilt cache |
 
 Unicode: in insert mode type `\` plus a name: `\to` gives `→`, `\and` `∧`,
 `\forall` `∀`, `\alpha` `α`, `\<>` `⟨⟩` with the cursor inside. As you type,
@@ -179,8 +183,13 @@ the completion menu lists the matching names with their symbols:
 In files longer than the window, the scrollbar marks the part Lean is still
 checking.
 
-The menu, `\a`, the scrollbar marks and Tab-rolls-here come from my fork of
-lean.nvim (`~/src/IvanAnishchuk/lean.nvim`, branch `ivan`).
+To stop lean.nvim taking `<Tab>` or Enter while an abbreviation is being
+typed: `abbreviations = { mappings = { ['<Tab>'] = false } }` in
+`vim.g.lean_config` (or `mappings = false` for neither).
+
+The menu, `\a`, `\l`, the two project commands, that option, the scrollbar
+marks and Tab-rolls-here come from my fork of lean.nvim
+(`~/src/IvanAnishchuk/lean.nvim`, branch `ivan`).
 
 ## LaTeX (VimTeX + texlab)
 
