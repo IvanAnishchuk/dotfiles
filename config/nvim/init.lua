@@ -106,11 +106,14 @@ vim.pack.add({
 -- server starts when a matching filetype is opened. Per-server settings go
 -- in a vim.lsp.config('<name>', { ... }) call before the enable line.
 -- Python: one type checker per project, picked by what the project
--- configures. ty when it has a ty.toml or a [tool.ty] table in pyproject.toml
--- (and no pyright configuration); basedpyright (the pyright fork) otherwise,
--- so also for projects with no configuration at all. ruff always runs next to
--- either, for lint and formatting. mypy has no language server, so a project
--- configured for it gets basedpyright in the editor and mypy on demand:
+-- configures. zuban when it is set up for mypy (mypy.ini, .mypy.ini, a
+-- [mypy] section in setup.cfg, a [tool.mypy] or [tool.zuban] table in
+-- pyproject.toml): zuban reads that configuration and reports what mypy
+-- would, and it wins even when pyright is configured too. Otherwise ty when
+-- the project has a ty.toml or a [tool.ty] table (and no pyright
+-- configuration); basedpyright (the pyright fork) for everything else, so
+-- also for projects with no configuration at all. ruff always runs next to
+-- the checker, for lint and formatting. mypy itself stays on demand:
 -- :Neomake mypy
 -- For basedpyright, 'standard' is plain pyright's level of strictness; its
 -- own default flags far more. A project's pyproject.toml / pyrightconfig.json
@@ -121,8 +124,8 @@ vim.pack.add({
 -- home directory.
 local python_root_markers = {
   {
-    'ty.toml', 'pyrightconfig.json', 'pyproject.toml', 'setup.py', 'setup.cfg',
-    'requirements.txt', 'Pipfile', '.git',
+    'ty.toml', 'pyrightconfig.json', 'mypy.ini', '.mypy.ini', 'pyproject.toml',
+    'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git',
   },
 }
 
@@ -131,17 +134,27 @@ local function python_checker_for(bufnr)
   if not root then
     return 'basedpyright'
   end
-  local pyproject = ''
-  local file = io.open(root .. '/pyproject.toml')
-  if file then
-    pyproject = file:read('*a')
+  local function read(name)
+    local file = io.open(root .. '/' .. name)
+    if not file then
+      return ''
+    end
+    local text = file:read('*a')
     file:close()
+    return text
   end
+  local pyproject = read('pyproject.toml')
   local function has_table(tool)
     return pyproject:find('\n%[tool%.' .. tool .. '[%].]') ~= nil or pyproject:find('^%[tool%.' .. tool .. '[%].]') ~= nil
   end
   local pyright = vim.uv.fs_stat(root .. '/pyrightconfig.json') or has_table('pyright') or has_table('basedpyright')
   local ty = vim.uv.fs_stat(root .. '/ty.toml') or has_table('ty')
+  local mypy = vim.uv.fs_stat(root .. '/mypy.ini') or vim.uv.fs_stat(root .. '/.mypy.ini')
+    or has_table('mypy') or has_table('zuban')
+    or ('\n' .. read('setup.cfg')):find('\n%[mypy%]') ~= nil
+  if mypy then
+    return 'zuban'
+  end
   return (ty and not pyright) and 'ty' or 'basedpyright'
 end
 
@@ -161,8 +174,10 @@ vim.lsp.config('basedpyright', {
   },
 })
 vim.lsp.config('ty', { root_dir = python_root_dir('ty') })
+vim.lsp.config('zuban', { root_dir = python_root_dir('zuban') })
 vim.lsp.enable('basedpyright')
 vim.lsp.enable('ty')
+vim.lsp.enable('zuban')
 vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
@@ -300,7 +315,109 @@ vim.lsp.config('ts_ls', {
     javascript = { inlayHints = ts_inlay_hints },
   },
 })
+-- The home directory is never a project. Stray files there (a package.json
+-- and package-lock.json from an npm install, say) are root markers to the
+-- shipped configs, which rank them above .git, so without this any file under
+-- ~ that has no nearer marker gets a server rooted at, and scanning, all of ~.
+-- Such a file falls back to its repository, or to its own directory.
+local function never_root_at_home(server)
+  local shipped = vim.lsp.config[server]
+  local shipped_root_dir, markers = shipped.root_dir, shipped.root_markers
+  local home = vim.fs.normalize(vim.uv.os_homedir())
+  vim.lsp.config(server, {
+    root_dir = function(bufnr, on_dir)
+      local function accept(dir)
+        if dir and vim.fs.normalize(dir) == home then
+          dir = vim.fs.root(bufnr, '.git')
+          if not dir or vim.fs.normalize(dir) == home then
+            dir = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+          end
+        end
+        on_dir(dir)
+      end
+      if shipped_root_dir then
+        shipped_root_dir(bufnr, accept)
+      else
+        accept(markers and vim.fs.root(bufnr, markers))
+      end
+    end,
+  })
+end
+for _, server in ipairs({ 'ts_ls', 'denols', 'eslint', 'html', 'cssls', 'tombi' }) do
+  never_root_at_home(server)
+end
+
 vim.lsp.enable('ts_ls')   -- JavaScript and TypeScript
+-- Deno projects (a deno.json, deno.jsonc or deno.lock nearer than any npm
+-- lockfile) get deno's own server; ts_ls stays out of those by itself.
+vim.lsp.enable('denols')
+-- Only starts where an eslint configuration file is found.
+vim.lsp.enable('eslint')
+
+-- Data and markup. None of these formats on save; <space>f asks the server.
+-- jsonls knows no schemas by itself (VS Code hands them over), so the common
+-- ones are named here; it downloads them from the schema store when needed.
+local function json_schema(name, ...)
+  return { fileMatch = { ... }, url = 'https://json.schemastore.org/' .. name .. '.json' }
+end
+vim.lsp.config('jsonls', {
+  settings = {
+    json = {
+      validate = { enable = true },
+      schemas = {
+        json_schema('package', 'package.json'),
+        json_schema('tsconfig', 'tsconfig.json', 'tsconfig.*.json'),
+        json_schema('jsconfig', 'jsconfig.json'),
+        json_schema('pyrightconfig', 'pyrightconfig.json'),
+        json_schema('eslintrc', '.eslintrc', '.eslintrc.json'),
+        json_schema('prettierrc', '.prettierrc', '.prettierrc.json'),
+        json_schema('deno', 'deno.json', 'deno.jsonc'),
+      },
+    },
+  },
+})
+vim.lsp.enable('jsonls')
+vim.lsp.enable('yamlls')
+vim.lsp.enable('tombi')    -- TOML
+vim.lsp.enable('html')
+vim.lsp.enable('cssls')
+vim.lsp.enable('lemminx')  -- XML
+-- Dockerfiles, compose files and bake files. Neovim calls a compose file
+-- plain yaml; the server (and yamlls, which also attaches) wants to be told.
+vim.filetype.add({
+  filename = {
+    ['compose.yaml'] = 'yaml.docker-compose',
+    ['compose.yml'] = 'yaml.docker-compose',
+    ['docker-compose.yaml'] = 'yaml.docker-compose',
+    ['docker-compose.yml'] = 'yaml.docker-compose',
+  },
+  pattern = {
+    ['.*/compose%.[%w_-]+%.ya?ml'] = 'yaml.docker-compose',
+    ['.*/docker%-compose%.[%w_-]+%.ya?ml'] = 'yaml.docker-compose',
+    ['.*/docker%-bake%.hcl'] = 'hcl.docker-bake',
+    ['.*/docker%-bake%.override%.hcl'] = 'hcl.docker-bake',
+  },
+})
+vim.lsp.enable('docker_language_server')
+
+-- Java. This jdtls only starts on Java 25 (exit code 13 on the system VM,
+-- 21), so it gets the newest installed JDK to run on. That is the server's
+-- own runtime; a project is still compiled for whatever version it declares.
+-- The launcher runs plain `java`, Gentoo's java-config wrapper, and that
+-- takes the VM from GENTOO_VM (JAVA_HOME does nothing here).
+local jdks = vim.fn.glob('/usr/lib/jvm/openjdk-*', false, true)
+table.sort(jdks, function(a, b)
+  return (tonumber(a:match('(%d+)$')) or 0) > (tonumber(b:match('(%d+)$')) or 0)
+end)
+if jdks[1] then
+  vim.lsp.config('jdtls', { cmd_env = { GENTOO_VM = vim.fs.basename(jdks[1]) } })
+end
+vim.lsp.enable('jdtls')
+-- The shipped config starts 'intellij-server'; the package installs the same
+-- launcher as kotlin-lsp.
+vim.lsp.config('kotlin_lsp', { cmd = { 'kotlin-lsp', '--stdio' } })
+vim.lsp.enable('kotlin_lsp')
+vim.lsp.enable('perlls')
 
 -- Solidity: Foundry ships its own language server. nvim-lspconfig has no
 -- config for it, so define one here.
