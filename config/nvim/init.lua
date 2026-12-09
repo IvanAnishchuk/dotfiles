@@ -436,6 +436,27 @@ vim.lsp.enable('jdtls')
 vim.lsp.config('kotlin_lsp', { cmd = { 'kotlin-lsp', '--stdio' } })
 vim.lsp.enable('kotlin_lsp')
 vim.lsp.enable('perlls')
+-- Zig (dev-zig/zls). A zls release works with the Zig release of the same
+-- minor version only, and says so in a warning on every start otherwise.
+-- dev-lang/zig-bin is slotted and plain `zig` may be another slot (0.15.2
+-- next to zls 0.17.0 here), so hand zls the newest /usr/bin/zig-bin-X.Y.* of
+-- its own X.Y. Looked up when the server starts, not at every neovim start.
+vim.lsp.config('zls', {
+  on_init = function(client)
+    local version = vim.fn.system({ 'zls', '--version' })
+    local minor = version:match('^(%d+%.%d+)%.')
+    if not minor then return end
+    local zigs = vim.fn.glob('/usr/bin/zig-bin-' .. minor .. '.*', false, true)
+    table.sort(zigs, function(a, b)
+      return (tonumber(a:match('(%d+)$')) or 0) > (tonumber(b:match('(%d+)$')) or 0)
+    end)
+    if zigs[1] then
+      -- zls asks for its settings right after this, so it is in time
+      client.settings = vim.tbl_deep_extend('force', client.settings or {}, { zls = { zig_exe_path = zigs[1] } })
+    end
+  end,
+})
+vim.lsp.enable('zls')
 
 -- Solidity: Foundry ships its own language server. nvim-lspconfig has no
 -- config for it, so define one here.
