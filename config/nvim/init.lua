@@ -279,8 +279,10 @@ vim.lsp.enable('emmylua_ls')
 
 -- lua_ls (dev-util/lua-language-server), for projects with a .luarc.json.
 -- lazydev gives it the vim.* API and, for each require() it sees, the plugin
--- that module comes from; it does nothing for emmylua_ls.
-require('lazydev').setup({})
+-- that module comes from; it does nothing for emmylua_ls. Its lspconfig
+-- integration is off because it replaces lua_ls's root_dir with its own,
+-- which starts lua_ls in every Lua project, next to emmylua_ls.
+require('lazydev').setup({ integrations = { lspconfig = false } })
 vim.lsp.config('lua_ls', { root_dir = lua_root_dir('lua_ls') })
 vim.lsp.enable('lua_ls')
 
