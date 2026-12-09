@@ -379,6 +379,16 @@ vim.lsp.config('jsonls', {
 vim.lsp.enable('jsonls')
 vim.lsp.enable('yamlls')
 vim.lsp.enable('tombi')    -- TOML
+-- The html server checks embedded <style> and <script> only when these two
+-- settings are sent (html.validate alone does nothing; the shipped config
+-- sends no settings, and then it reports nothing at all). It never checks the
+-- markup itself: a mismatched tag is not flagged.
+vim.lsp.config('html', {
+  settings = {
+    css = { validate = true },
+    javascript = { validate = { enable = true } },
+  },
+})
 vim.lsp.enable('html')
 vim.lsp.enable('cssls')
 vim.lsp.enable('lemminx')  -- XML
