@@ -183,7 +183,7 @@ otherwise. latexmk runs the engine and biber as often as needed.
 | `\lt` | Table of contents sidebar |
 | `\lc` / `\lC` | Clean auxiliary files / also the PDF |
 | `\lk` | Stop the compiler |
-| `<space>f` | Format with latexindent (never on save) |
+| `<space>f` | Format `.tex` and `.bib` with tex-fmt (never on save): 2-space indent, lines wrapped at 80 |
 
 Text objects and edits (VimTeX):
 

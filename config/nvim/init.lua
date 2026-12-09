@@ -182,7 +182,7 @@ vim.lsp.enable('texlab')
 vim.g.vimtex_view_method = 'zathura'
 -- K stays the language server's hover
 vim.g.vimtex_mappings_disable = { n = { 'K' } }
--- 2-space indent for LaTeX, matching what latexindent is told below
+-- 2-space indent for LaTeX, matching tex-fmt's default
 vim.api.nvim_create_autocmd('FileType', {
   pattern = { 'tex', 'bib' },
   callback = function()
@@ -192,11 +192,6 @@ vim.api.nvim_create_autocmd('FileType', {
 })
 
 require("conform").setup({
-  formatters = {
-    -- by default latexindent writes an indent.log next to the file each run,
-    -- and indents with tabs; 2 spaces is the usual LaTeX convention
-    latexindent = { prepend_args = { '-g', '/dev/null', "--yaml=defaultIndent:'  '" } },
-  },
   formatters_by_ft = {
     --lua = { "stylua" },
     -- Conform will run multiple formatters sequentially
@@ -208,8 +203,11 @@ require("conform").setup({
     go = { "gofmt" },
     -- <space>f only, not on save: not every Solidity project is forge-fmt clean
     solidity = { "forge_fmt" },
-    -- <space>f only: latexindent can reflow a file into a noisy diff
-    tex = { "latexindent" },
+    -- <space>f only. tex-fmt (app-text/tex-fmt, local overlay) runs with its
+    -- defaults: 2-space indent, and long lines wrapped at 80 columns. A
+    -- project can override that with its own tex-fmt.toml.
+    tex = { "tex-fmt" },
+    bib = { "tex-fmt" },
     -- Conform will run the first available formatter
     --javascript = { "prettierd", "prettier", stop_after_first = true },
   },
