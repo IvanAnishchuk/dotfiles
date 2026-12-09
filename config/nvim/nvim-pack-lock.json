@@ -22,7 +22,7 @@
       "src": "https://github.com/folke/lazydev.nvim"
     },
     "lean.nvim": {
-      "rev": "eca3a976c437d1a593e3e4266ed3fb3718654980",
+      "rev": "18a45b05d59810a85232fbdc6bce96234b4c0f04",
       "src": "https://github.com/IvanAnishchuk/lean.nvim"
     },
     "lualine.nvim": {
