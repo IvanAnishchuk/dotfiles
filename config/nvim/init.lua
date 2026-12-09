@@ -46,8 +46,6 @@ vim.pack.add({
 
   -- LSP
   gh('neovim/nvim-lspconfig'),
-  -- teaches lua_ls the vim.* API and the installed plugins' modules
-  gh('folke/lazydev.nvim'),
   -- completion; following release tags lets it fetch its prebuilt fuzzy matcher
   { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
   gh('stevearc/conform.nvim'),
@@ -147,12 +145,35 @@ vim.lsp.config('gopls', {
 vim.lsp.enable('gopls')
 vim.lsp.enable('bashls')  -- also runs shellcheck and reports its findings
 
--- Lua: lua_ls (dev-util/lua-language-server from guru). On its own it knows
--- nothing of neovim, so every vim.api call is an undefined global; lazydev
--- adds neovim's runtime and, for each require() it sees, the plugin that
--- module comes from. A project's own .luarc.json still applies.
-require('lazydev').setup({})
-vim.lsp.enable('lua_ls')
+-- Lua: emmylua_ls (chosen over lua_ls for speed: hover and completion come
+-- back in a millisecond or two, against 100-200 ms). It is told about
+-- neovim's runtime and every installed plugin, so vim.* and require()d plugin
+-- modules resolve; reading those takes a few seconds after the first Lua file
+-- is opened. A plugin is left out when the project being edited is that
+-- plugin's own source (my lean.nvim clone, say): seeing both copies makes
+-- every class and field a "duplicate". A project's .emmyrc.json (or
+-- .luarc.json) is still read on top of this.
+vim.lsp.config('emmylua_ls', {
+  before_init = function(params, config)
+    local folder = params.workspaceFolders and params.workspaceFolders[1]
+    local root = folder and vim.uri_to_fname(folder.uri) or params.rootPath
+    local library = { vim.env.VIMRUNTIME }
+    local plugins = vim.fn.glob(vim.fn.stdpath('data') .. '/site/pack/core/opt/*', false, true)
+    for _, dir in ipairs(plugins) do
+      if not root or vim.fs.basename(dir) ~= vim.fs.basename(root) then
+        library[#library + 1] = dir
+      end
+    end
+    config.settings.emmylua.workspace.library = library
+  end,
+  settings = {
+    emmylua = {
+      runtime = { version = 'LuaJIT' },
+      workspace = { library = {} },
+    },
+  },
+})
+vim.lsp.enable('emmylua_ls')
 
 local ts_inlay_hints = {
   includeInlayParameterNameHints = 'all',
@@ -322,12 +343,7 @@ require('blink.cmp').setup({
   appearance = { nerd_font_variant = 'mono' },
   sources = {
     default = { 'lsp', 'path', 'snippets', 'buffer', 'lean_abbreviations' },
-    per_filetype = {
-      lua = { inherit_defaults = true, 'lazydev' },
-    },
     providers = {
-      -- module names inside require('...'), ranked above lua_ls's own
-      lazydev = { name = 'LazyDev', module = 'lazydev.integrations.blink', score_offset = 100 },
       -- Lean unicode abbreviations: after "\", the menu lists the names that
       -- match and the symbol each gives. Only active in Lean buffers. Comes
       -- from my lean.nvim fork (lua/lean/blink.lua).

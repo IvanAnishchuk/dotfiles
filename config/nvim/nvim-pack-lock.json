@@ -17,10 +17,6 @@
       "rev": "c932f605baf74156ecfd2f6de4e498cdb815e310",
       "src": "https://github.com/lewis6991/gitsigns.nvim"
     },
-    "lazydev.nvim": {
-      "rev": "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d",
-      "src": "https://github.com/folke/lazydev.nvim"
-    },
     "lean.nvim": {
       "rev": "1fe33466ea84d4ece58559f44e08af47235c0d4f",
       "src": "https://github.com/IvanAnishchuk/lean.nvim"
