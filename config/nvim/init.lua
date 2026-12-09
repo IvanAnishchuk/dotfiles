@@ -431,10 +431,30 @@ vim.lsp.enable('perlls')
 
 -- Solidity: Foundry ships its own language server. nvim-lspconfig has no
 -- config for it, so define one here.
+--
+-- forge 1.8.6 answers a diagnostic pull that an edit has overtaken with
+-- ServerCancelled and `"data": null`. Neovim (0.12.7, and master as of
+-- 2026-12-09) tests `error.data == nil` before reading `retriggerRequest`, and
+-- JSON null arrives as vim.NIL, so every such answer raised "attempt to index
+-- vim.NIL" in vim/lsp/diagnostic.lua. Drop the null before any handler sees
+-- it. This sits on the rpc object because the workspace-diagnostics handler
+-- is a closure that a `handlers` entry cannot replace.
+local function drop_null_error_data(client)
+  local request = client.rpc.request
+  client.rpc.request = function(method, params, callback, notify_reply_callback)
+    return request(method, params, function(err, ...)
+      if type(err) == 'table' and err.data == vim.NIL then
+        err.data = nil
+      end
+      return callback(err, ...)
+    end, notify_reply_callback)
+  end
+end
 vim.lsp.config('forge_lsp', {
   cmd = { 'forge', 'lsp', '--stdio' },
   filetypes = { 'solidity' },
   root_markers = { 'foundry.toml', '.git' },
+  on_init = drop_null_error_data,
 })
 vim.lsp.enable('forge_lsp')
 
