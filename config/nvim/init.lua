@@ -50,7 +50,13 @@ vim.pack.add({
   { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
   gh('stevearc/conform.nvim'),
 
-  gh('Julian/lean.nvim'),
+  -- My fork of Julian/lean.nvim (clone: ~/src/IvanAnishchuk/lean.nvim). The
+  -- 'ivan' branch is upstream main plus three topic branches: the satellite
+  -- handler fix, the blink.cmp abbreviation source, and the abbreviation
+  -- picker. To pick up upstream changes, merge upstream/main into 'ivan'
+  -- there and push, then vim.pack.update(). Go back to gh('Julian/lean.nvim')
+  -- once upstream has all three.
+  { src = gh('IvanAnishchuk/lean.nvim'), version = 'ivan' },
 
   -- colorscheme
   gh('folke/tokyonight.nvim'),
@@ -305,7 +311,15 @@ require('blink.cmp').setup({
   -- what you had typed.
   completion = { list = { selection = { preselect = false, auto_insert = true } } },
   appearance = { nerd_font_variant = 'mono' },
-  sources = { default = { 'lsp', 'path', 'snippets', 'buffer' } },
+  sources = {
+    default = { 'lsp', 'path', 'snippets', 'buffer', 'lean_abbreviations' },
+    providers = {
+      -- Lean unicode abbreviations: after "\", the menu lists the names that
+      -- match and the symbol each gives. Only active in Lean buffers. Comes
+      -- from my lean.nvim fork (lua/lean/blink.lua).
+      lean_abbreviations = { name = 'Lean', module = 'lean.blink' },
+    },
+  },
   -- Uses the prebuilt Rust matcher that blink downloads for the release tag,
   -- and warns (then falls back to Lua) if it can't get one.
   fuzzy = { implementation = 'prefer_rust_with_warning' },
@@ -469,10 +483,11 @@ vim.g.lean_config = { mappings = true }
 -- On trial: satellite.nvim, a scrollbar on the right edge with marks for the
 -- cursor, search hits, diagnostics and git hunks, in every buffer.
 -- :SatelliteDisable switches it off for the session.
--- lean.nvim ships a handler that would also mark the part of a Lean file
--- still being checked (require('lean.satellite')), but as of 2026-12 it
--- calls satellite.async.winbuf_pred, which satellite.nvim no longer has,
--- and errors on every redraw. Left out until one side catches up.
+-- In Lean it also marks the part of the file the server is still checking:
+-- that handler comes with lean.nvim and has to be registered before setup().
+-- (Upstream's copy is broken against current satellite.nvim; the fork's
+-- fix-satellite-handler branch repairs it.)
+require('lean.satellite')
 require('satellite').setup({})
 
 -- On trial: switch.vim. gs on a word cycles it through related ones; in Lean

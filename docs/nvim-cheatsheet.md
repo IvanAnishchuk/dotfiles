@@ -163,11 +163,24 @@ Lean file by itself. Press `\` and wait for the popup to see these keys.
 | `\r` | Restart the Lean server for this file |
 | `K` | Hover, with clickable types |
 | `gs` | Cycle the word under the cursor: `simp` / `simp?`, `exact` / `refine`, ... (switch.vim, on trial) |
+| `\a` | Search all abbreviations by name or by symbol; Enter inserts the symbol |
+| `\\` | Show how to type the symbol under the cursor |
 
-Unicode: in insert mode type `\` plus a name, then a space or any
-non-matching key: `\to` gives `→`, `\and` `∧`, `\forall` `∀`, `\alpha` `α`,
-`\<` `⟨`. There is no popup listing the names. To go the other way, put the
-cursor on a symbol and press `\\`: it shows how to type it.
+Unicode: in insert mode type `\` plus a name: `\to` gives `→`, `\and` `∧`,
+`\forall` `∀`, `\alpha` `α`, `\<>` `⟨⟩` with the cursor inside. As you type,
+the completion menu lists the matching names with their symbols:
+
+| Key | What |
+|---|---|
+| space (or any key that can't continue the name) | Convert to the best match, as before |
+| `<Tab>` / `<S-Tab>` | Roll through the listed symbols, like any completion |
+| `<C-e>` | Close the menu; `<Tab>` then converts to the best match |
+
+In files longer than the window, the scrollbar marks the part Lean is still
+checking.
+
+The menu, `\a`, the scrollbar marks and Tab-rolls-here come from my fork of
+lean.nvim (`~/src/IvanAnishchuk/lean.nvim`, branch `ivan`).
 
 ## LaTeX (VimTeX + texlab)
 
