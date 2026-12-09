@@ -46,6 +46,8 @@ vim.pack.add({
 
   -- LSP
   gh('neovim/nvim-lspconfig'),
+  -- for lua_ls only: the vim.* API and the installed plugins' modules
+  gh('folke/lazydev.nvim'),
   -- completion; following release tags lets it fetch its prebuilt fuzzy matcher
   { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
   gh('stevearc/conform.nvim'),
@@ -103,25 +105,64 @@ vim.pack.add({
 -- Language servers. Each name is a config shipped by nvim-lspconfig; the
 -- server starts when a matching filetype is opened. Per-server settings go
 -- in a vim.lsp.config('<name>', { ... }) call before the enable line.
--- Python: basedpyright (the pyright fork) for types, completion and
--- navigation; ruff for lint and formatting. 'standard' is plain pyright's
--- level of strictness; basedpyright's own default flags far more. A project's
--- pyproject.toml / pyrightconfig.json overrides this. mypy stays the second
--- opinion, on demand: :Neomake mypy
--- (ty was here before; it is still too young to be the main checker.)
-vim.lsp.config('basedpyright', {
-  -- One nested list = equal priority, so the nearest directory holding any
-  -- of these is the project root. The shipped config ranks them, and a
-  -- stray ~/Pipfile then outranks the repo's .git and makes the server
-  -- scan the whole home directory.
-  root_markers = {
-    { 'pyrightconfig.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git' },
+-- Python: one type checker per project, picked by what the project
+-- configures. ty when it has a ty.toml or a [tool.ty] table in pyproject.toml
+-- (and no pyright configuration); basedpyright (the pyright fork) otherwise,
+-- so also for projects with no configuration at all. ruff always runs next to
+-- either, for lint and formatting. mypy has no language server, so a project
+-- configured for it gets basedpyright in the editor and mypy on demand:
+-- :Neomake mypy
+-- For basedpyright, 'standard' is plain pyright's level of strictness; its
+-- own default flags far more. A project's pyproject.toml / pyrightconfig.json
+-- overrides this.
+-- One nested list = equal priority, so the nearest directory holding any of
+-- these is the project root. The shipped configs rank them, and a stray
+-- ~/Pipfile then outranks the repo's .git and makes the server scan the whole
+-- home directory.
+local python_root_markers = {
+  {
+    'ty.toml', 'pyrightconfig.json', 'pyproject.toml', 'setup.py', 'setup.cfg',
+    'requirements.txt', 'Pipfile', '.git',
   },
+}
+
+local function python_checker_for(bufnr)
+  local root = vim.fs.root(bufnr, python_root_markers)
+  if not root then
+    return 'basedpyright'
+  end
+  local pyproject = ''
+  local file = io.open(root .. '/pyproject.toml')
+  if file then
+    pyproject = file:read('*a')
+    file:close()
+  end
+  local function has_table(tool)
+    return pyproject:find('\n%[tool%.' .. tool .. '[%].]') ~= nil or pyproject:find('^%[tool%.' .. tool .. '[%].]') ~= nil
+  end
+  local pyright = vim.uv.fs_stat(root .. '/pyrightconfig.json') or has_table('pyright') or has_table('basedpyright')
+  local ty = vim.uv.fs_stat(root .. '/ty.toml') or has_table('ty')
+  return (ty and not pyright) and 'ty' or 'basedpyright'
+end
+
+-- Start a Python checker on a buffer only if it is the project's one.
+local function python_root_dir(server)
+  return function(bufnr, on_dir)
+    if python_checker_for(bufnr) == server then
+      on_dir(vim.fs.root(bufnr, python_root_markers) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
+    end
+  end
+end
+
+vim.lsp.config('basedpyright', {
+  root_dir = python_root_dir('basedpyright'),
   settings = {
     basedpyright = { analysis = { typeCheckingMode = 'standard' } },
   },
 })
+vim.lsp.config('ty', { root_dir = python_root_dir('ty') })
 vim.lsp.enable('basedpyright')
+vim.lsp.enable('ty')
 vim.lsp.enable('ruff')
 vim.lsp.enable('marksman')
 vim.lsp.enable('clangd')
@@ -145,26 +186,87 @@ vim.lsp.config('gopls', {
 vim.lsp.enable('gopls')
 vim.lsp.enable('bashls')  -- also runs shellcheck and reports its findings
 
--- Lua: emmylua_ls (chosen over lua_ls for speed: hover and completion come
--- back in a millisecond or two, against 100-200 ms). It is told about
--- neovim's runtime and every installed plugin, so vim.* and require()d plugin
--- modules resolve; reading those takes a few seconds after the first Lua file
--- is opened. A plugin is left out when the project being edited is that
--- plugin's own source (my lean.nvim clone, say): seeing both copies makes
--- every class and field a "duplicate". A project's .emmyrc.json (or
--- .luarc.json) is still read on top of this.
+-- Lua: two servers, one per project. emmylua_ls is the default (chosen for
+-- speed: hover and completion in a millisecond or two, against 100-200 ms
+-- for lua_ls). A project says which it is written for by its settings file:
+-- the nearest of .emmyrc.json / .emmyrc.lua (emmylua_ls) or .luarc.json /
+-- .luarc.jsonc (lua_ls) decides, and emmylua_ls wins a tie in one directory.
+-- Careful with both files side by side: emmylua_ls reads .luarc.json too, and
+-- its diagnostics.disable list replaces the one in .emmyrc.json.
+local function lua_server_for(bufnr)
+  local emmy = vim.fs.root(bufnr, { '.emmyrc.json', '.emmyrc.lua' })
+  local luals = vim.fs.root(bufnr, { '.luarc.json', '.luarc.jsonc' })
+  if luals and (not emmy or #luals > #emmy) then
+    return 'lua_ls'
+  end
+  return 'emmylua_ls'
+end
+
+local lua_root_markers = {
+  { '.emmyrc.json', '.emmyrc.lua', '.luarc.json', '.luarc.jsonc' },
+  { '.luacheckrc', '.stylua.toml', 'stylua.toml', 'selene.toml', 'selene.yml' },
+  { '.git' },
+}
+
+-- Start a Lua server on a buffer only if it is the one the project wants.
+local function lua_root_dir(server)
+  return function(bufnr, on_dir)
+    if lua_server_for(bufnr) == server then
+      on_dir(vim.fs.root(bufnr, lua_root_markers) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
+    end
+  end
+end
+
+-- The library for emmylua_ls: neovim's runtime, and the lua/ directory of
+-- each installed plugin the project require()s. It has nothing like lazydev's
+-- load-on-require, and reading every plugin costs seconds before the first
+-- answer (7.7 s for all of them whole, 4.9 s for their lua/ directories, 1.4 s
+-- for the runtime alone, measured on this file), so the project is searched
+-- once with rg for the module names it requires. Without rg, or without a
+-- project, every plugin is included. A plugin is always left out when the
+-- project is that plugin's own source (my lean.nvim clone, say): seeing both
+-- copies makes every class and field a "duplicate".
+local function emmylua_library(root)
+  local wanted
+  if root and vim.fn.executable('rg') == 1 then
+    local found = vim.system({
+      'rg', '--no-filename', '--no-line-number', '--only-matching', '--glob', '*.lua',
+      [[require\W{0,4}['"][A-Za-z0-9_-]+]], root,
+    }, { text = true }):wait(3000)
+    if found.code == 0 or found.code == 1 then
+      wanted = {}
+      for name in (found.stdout or ''):gmatch('([%w_-]+)\n') do
+        wanted[name] = true
+      end
+    end
+  end
+
+  local library = { vim.env.VIMRUNTIME .. '/lua' }
+  local plugins = vim.fn.glob(vim.fn.stdpath('data') .. '/site/pack/core/opt/*/lua', false, true)
+  for _, dir in ipairs(plugins) do
+    local plugin = vim.fs.basename(vim.fs.dirname(dir))
+    local provides = wanted == nil
+    if wanted then
+      for entry in vim.fs.dir(dir) do
+        if wanted[(entry:gsub('%.lua$', ''))] then
+          provides = true
+          break
+        end
+      end
+    end
+    if provides and not (root and plugin == vim.fs.basename(root)) then
+      library[#library + 1] = dir
+    end
+  end
+  return library
+end
+
 vim.lsp.config('emmylua_ls', {
+  root_dir = lua_root_dir('emmylua_ls'),
   before_init = function(params, config)
     local folder = params.workspaceFolders and params.workspaceFolders[1]
     local root = folder and vim.uri_to_fname(folder.uri) or params.rootPath
-    local library = { vim.env.VIMRUNTIME }
-    local plugins = vim.fn.glob(vim.fn.stdpath('data') .. '/site/pack/core/opt/*', false, true)
-    for _, dir in ipairs(plugins) do
-      if not root or vim.fs.basename(dir) ~= vim.fs.basename(root) then
-        library[#library + 1] = dir
-      end
-    end
-    config.settings.emmylua.workspace.library = library
+    config.settings.emmylua.workspace.library = emmylua_library(root)
   end,
   settings = {
     emmylua = {
@@ -174,6 +276,13 @@ vim.lsp.config('emmylua_ls', {
   },
 })
 vim.lsp.enable('emmylua_ls')
+
+-- lua_ls (dev-util/lua-language-server), for projects with a .luarc.json.
+-- lazydev gives it the vim.* API and, for each require() it sees, the plugin
+-- that module comes from; it does nothing for emmylua_ls.
+require('lazydev').setup({})
+vim.lsp.config('lua_ls', { root_dir = lua_root_dir('lua_ls') })
+vim.lsp.enable('lua_ls')
 
 local ts_inlay_hints = {
   includeInlayParameterNameHints = 'all',
