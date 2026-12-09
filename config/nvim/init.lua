@@ -46,6 +46,8 @@ vim.pack.add({
 
   -- LSP
   gh('neovim/nvim-lspconfig'),
+  -- teaches lua_ls the vim.* API and the installed plugins' modules
+  gh('folke/lazydev.nvim'),
   -- completion; following release tags lets it fetch its prebuilt fuzzy matcher
   { src = gh('saghen/blink.cmp'), version = vim.version.range('1.x') },
   gh('stevearc/conform.nvim'),
@@ -145,6 +147,13 @@ vim.lsp.config('gopls', {
 vim.lsp.enable('gopls')
 vim.lsp.enable('bashls')  -- also runs shellcheck and reports its findings
 
+-- Lua: lua_ls (dev-util/lua-language-server from guru). On its own it knows
+-- nothing of neovim, so every vim.api call is an undefined global; lazydev
+-- adds neovim's runtime and, for each require() it sees, the plugin that
+-- module comes from. A project's own .luarc.json still applies.
+require('lazydev').setup({})
+vim.lsp.enable('lua_ls')
+
 local ts_inlay_hints = {
   includeInlayParameterNameHints = 'all',
   includeInlayFunctionParameterTypeHints = true,
@@ -197,7 +206,9 @@ vim.api.nvim_create_autocmd('FileType', {
 
 require("conform").setup({
   formatters_by_ft = {
-    --lua = { "stylua" },
+    -- <space>f only. stylua (dev-util/stylua from guru) reads the project's
+    -- .stylua.toml / stylua.toml, and uses its own defaults without one.
+    lua = { "stylua" },
     -- Conform will run multiple formatters sequentially
     -- lint fixes first, then the formatter ("ruff" alone is a deprecated
     -- alias for ruff_fix and does not format)
@@ -311,7 +322,12 @@ require('blink.cmp').setup({
   appearance = { nerd_font_variant = 'mono' },
   sources = {
     default = { 'lsp', 'path', 'snippets', 'buffer', 'lean_abbreviations' },
+    per_filetype = {
+      lua = { inherit_defaults = true, 'lazydev' },
+    },
     providers = {
+      -- module names inside require('...'), ranked above lua_ls's own
+      lazydev = { name = 'LazyDev', module = 'lazydev.integrations.blink', score_offset = 100 },
       -- Lean unicode abbreviations: after "\", the menu lists the names that
       -- match and the symbol each gives. Only active in Lean buffers. Comes
       -- from my lean.nvim fork (lua/lean/blink.lua).

@@ -81,7 +81,7 @@ Error text now shows at the end of the line it belongs to.
 
 | Key | What |
 |---|---|
-| `<space>f` | Format the buffer now (Solidity: `forge fmt`, on this key only) |
+| `<space>f` | Format the buffer now (Solidity: `forge fmt`, Lua: `stylua` with the project's `.stylua.toml`; both on this key only) |
 | `:w` | Formats Python, Rust and Go |
 | `:let b:autoformat = v:false` | No format on save in this buffer |
 | `:let g:autoformat = v:false` | No format on save anywhere, this session |
