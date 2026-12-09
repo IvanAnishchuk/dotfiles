@@ -98,16 +98,23 @@ fixes, which can delete unused imports.
 
 Gutter marks: added, changed and removed lines since the last commit.
 
-## Tests (vim-test, and neotest for Python)
+## Tests (neotest where it has an adapter, vim-test elsewhere)
 
-Python goes through neotest (on trial): each test gets a pass / fail sign in
-the gutter, the failing line carries the assertion message as a diagnostic,
-and failures are in the quickfix list (`:copen`). The interpreter is the
-active venv, else a venv directory in the project root, else what pipenv /
-poetry / uv report, else `python3`.
+neotest (on trial) runs the tests of:
 
-Everything else goes through vim-test: a terminal split, with the runner
-picked from the project (go test, cargo test, forge test, ...).
+| Language | Where | Needs |
+|---|---|---|
+| Python | every Python buffer | pytest in the project's interpreter: the active venv, else a venv directory in the project root, else what pipenv / poetry / uv report, else `python3` |
+| Go | every Go buffer | a `go.mod` or `go.work` above the file |
+| Solidity | projects with a `foundry.toml` | tests in `*.t.sol`, in a contract that inherits from one named `...Test` (forge-std's `Test`) |
+| JavaScript / TypeScript | projects whose `package.json` names `jest` or `vitest` | the runner installed in the project's `node_modules` |
+
+There each test gets a pass / fail sign in the gutter, the failing line
+carries the assertion message as a diagnostic, and failures are in the
+quickfix list (`:copen`).
+
+Everything else (Rust, Deno, ...) goes through vim-test: a terminal split,
+with the runner picked from the project.
 
 | Key | What |
 |---|---|
@@ -115,10 +122,10 @@ picked from the project (go test, cargo test, forge test, ...).
 | `,tf` | Test this file |
 | `,ts` | Test the whole suite |
 | `,tl` | Rerun the last test, from any buffer |
-| `,to` | Python: full output of the test under the cursor, in a float |
-| `,tt` | Python: toggle the test tree (`r` runs, `o` shows output, `i` jumps to the test) |
-| `,tx` | Python: stop the running tests |
-| `,td` | Python: debug the test nearest to the cursor (set a breakpoint with `<space>db` first) |
+| `,to` | neotest: full output of the test under the cursor, in a float |
+| `,tt` | neotest: toggle the test tree (`r` runs, `o` shows output, `i` jumps to the test) |
+| `,tx` | neotest: stop the running tests |
+| `,td` | Python and Go: debug the test nearest to the cursor (set a breakpoint with `<space>db` first) |
 
 ## On trial
 

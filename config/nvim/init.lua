@@ -40,10 +40,14 @@ vim.pack.add({
   gh('neomake/neomake'),
   -- test
   gh('vim-test/vim-test'),
-  -- on trial: test results in the buffer, Python only (needs plenary and
-  -- nvim-nio, both listed here already)
+  -- on trial: test results in the buffer, for the languages that have an
+  -- adapter below (needs plenary and nvim-nio, both listed here already)
   gh('nvim-neotest/neotest'),
   gh('nvim-neotest/neotest-python'),
+  gh('fredrikaverpil/neotest-golang'),
+  gh('llllvvuu/neotest-foundry'),
+  gh('nvim-neotest/neotest-jest'),
+  gh('marilari88/neotest-vitest'),
   -- coverage (plenary is also what neotest needs)
   gh('nvim-lua/plenary.nvim'),
   gh('andythigpen/nvim-coverage'),
@@ -792,6 +796,9 @@ dap.adapters.delve = {
   type = 'server',
   port = '${port}',
   executable = { command = 'dlv', args = { 'dap', '-l', '127.0.0.1:${port}' } },
+  -- compiling the test binary takes longer than nvim-dap's 4 seconds; see
+  -- the same option on the python adapter
+  options = { initialize_timeout_sec = 20 },
 }
 dap.configurations.go = {
   { type = 'delve', request = 'launch', name = 'Run this file', program = '${file}' },
@@ -813,21 +820,91 @@ vim.keymap.set({ 'n', 'v' }, '<space>de', dapui.eval, { desc = 'Evaluate under c
 -- (pytest, go test, cargo test, forge test, ...).
 vim.g['test#strategy'] = 'neovim'
 
--- On trial: neotest for the filetypes below. It reads the results per test,
--- so a pass or a failure is a sign next to the test, the failing line gets
--- the assertion message as a diagnostic, and failures land in the quickfix
--- list. Every other filetype keeps vim-test under the same keys. To cover
--- another language, add its adapter here and its filetype to the table.
+-- On trial: neotest where an adapter covers the project (see the table
+-- below). It reads the results per test, so a pass or a failure is a sign
+-- next to the test, the failing line gets the assertion message as a
+-- diagnostic, and failures land in the quickfix list. Everything else keeps
+-- vim-test under the same keys (Rust too: neotest-rust is archived). To cover
+-- another language, add its adapter to setup() and its filetype to the table.
 -- neotest-python finds the interpreter itself: the active venv, a venv
 -- directory in the project root, then pipenv / poetry / uv, then python3.
-local neotest_filetypes = { python = true }
+local test_home = vim.fs.normalize(vim.uv.os_homedir())
+
+-- jest and vitest are per project: true when a package.json between the file
+-- and ~ (the nearest one, or a monorepo's root) names one of them.
+local function uses_jest_or_vitest(path)
+  local found = vim.fs.find('package.json', {
+    upward = true, path = vim.fs.dirname(path), stop = test_home, limit = math.huge,
+  })
+  for _, package_json in ipairs(found) do
+    local ok, lines = pcall(vim.fn.readfile, package_json)
+    local text = ok and table.concat(lines, '\n') or ''
+    if text:find('"vitest"', 1, true) or text:find('"jest"', 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
+-- filetype -> true, or a function of the file's path saying whether the
+-- project is one neotest has an adapter for
+local neotest_filetypes = {
+  python = true,
+  go = true,
+  solidity = function(path) return vim.fs.root(path, 'foundry.toml') ~= nil end,
+  javascript = uses_jest_or_vitest,
+  javascriptreact = uses_jest_or_vitest,
+  typescript = uses_jest_or_vitest,
+  typescriptreact = uses_jest_or_vitest,
+}
+-- the adapters that can run a test under the debugger set up above
+local neotest_debug_filetypes = { python = true, go = true }
+
+local function wants_neotest()
+  local want = neotest_filetypes[vim.bo.filetype]
+  if type(want) == 'function' then
+    return want(vim.api.nvim_buf_get_name(0))
+  end
+  return want == true
+end
+
+-- neotest scans each adapter's root for test files. The other adapters
+-- return no root without their marker file (and neotest's own lookup never
+-- goes up as far as ~), but neotest-golang falls back to the directory
+-- itself, so without a go.mod it would walk whatever neovim was started in,
+-- ~ and ~/.cache included. Only a directory inside a Go module or workspace
+-- is a root here.
+local function go_module_only(adapter)
+  local shipped_root = adapter.root
+  adapter.root = function(dir)
+    if vim.fs.root(dir, { 'go.mod', 'go.work' }) then
+      return shipped_root(dir)
+    end
+    return nil
+  end
+  return adapter
+end
+
 local neotest_loaded = false
 local function neotest()
   local nt = require('neotest')
   if not neotest_loaded then
     -- set up on first use: nothing is loaded or scanned until a test key
     nt.setup({
-      adapters = { require('neotest-python')({ dap = { justMyCode = false } }) },
+      adapters = {
+        require('neotest-python')({ dap = { justMyCode = false } }),
+        go_module_only(require('neotest-golang')({
+          -- the delve adapter defined above, not nvim-dap-go; a function,
+          -- because the adapter appends the test's arguments to the table
+          dap_mode = 'manual',
+          dap_manual_config = function()
+            return { type = 'delve', request = 'launch', name = 'Debug test', mode = 'test' }
+          end,
+        })),
+        require('neotest-foundry'),
+        require('neotest-jest')({}),
+        require('neotest-vitest'),
+      },
     })
     neotest_loaded = true
   end
@@ -835,11 +912,11 @@ local function neotest()
 end
 
 local last_test_runner = 'vim-test'
----@param with_neotest fun(nt: table) what to do in a neotest filetype
+---@param with_neotest fun(nt: table) what to do where neotest has an adapter
 ---@param vim_test_cmd string the vim-test command for everything else
 local function run_tests(with_neotest, vim_test_cmd)
   return function()
-    if neotest_filetypes[vim.bo.filetype] then
+    if wants_neotest() then
       last_test_runner = 'neotest'
       with_neotest(neotest())
     else
@@ -870,11 +947,11 @@ vim.keymap.set('n', '<Leader>tt', function() neotest().summary.toggle() end,
 vim.keymap.set('n', '<Leader>tx', function() neotest().run.stop() end,
   { desc = 'Stop the running tests' })
 vim.keymap.set('n', '<Leader>td', function()
-  if neotest_filetypes[vim.bo.filetype] then
+  if neotest_debug_filetypes[vim.bo.filetype] and wants_neotest() then
     last_test_runner = 'neotest'
     neotest().run.run({ strategy = 'dap' })
   else
-    vim.notify('Debugging a test is set up for Python only', vim.log.levels.WARN)
+    vim.notify('Debugging a test is set up for Python and Go only', vim.log.levels.WARN)
   end
 end, { desc = 'Debug the test nearest to the cursor' })
 
