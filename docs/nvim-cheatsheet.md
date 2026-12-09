@@ -119,6 +119,8 @@ in `init.lua`, if it doesn't stick.
 |---|---|
 | (always on) | Statusline (lualine): mode, branch, changed lines, diagnostics, path, attached language servers, position |
 | (always on) | Sticky context: the enclosing function / class header stays pinned at the top; `:TSContext toggle` switches it |
+| (always on) | Scrollbar on the right edge (satellite) with marks for search hits, diagnostics and git hunks; `:SatelliteDisable` hides it |
+| `gs` | switch.vim: cycle the word under the cursor through related ones (`true` / `false`, `&&` / `\|\|`, Lean tactics) |
 | `-` | oil: open the current file's directory as a buffer |
 | `,m` | Toggle Markdown rendering (headings, tables, code blocks drawn in place) |
 
@@ -143,6 +145,29 @@ Add, change or delete the pair of characters around some text. `.` repeats.
 A closing bracket (`)`, `]`, `}`) adds a tight pair; an opening one (`(`,
 `[`, `{`) adds inner spaces, `( hello )`. `t` stands for an HTML tag, `f`
 for a function call.
+
+## Lean (lean.nvim)
+
+The infoview (goals and messages for the cursor position) opens next to a
+Lean file by itself. Press `\` and wait for the popup to see these keys.
+
+| Key | What |
+|---|---|
+| `\i` | Toggle the infoview |
+| `\<Tab>` | Jump into the infoview (`<C-w>p` to come back) |
+| `\x` / `\c` | Pin the goal at the cursor / clear all pins |
+| `\p` | Pause / resume infoview updates |
+| `\dx` / `\dc` | Set / clear a diff pin (shows what changed against it) |
+| `\dd` | Toggle auto-diff mode |
+| `\s` | Accept the first suggestion in the infoview (`exact?`, `simp?`) |
+| `\r` | Restart the Lean server for this file |
+| `K` | Hover, with clickable types |
+| `gs` | Cycle the word under the cursor: `simp` / `simp?`, `exact` / `refine`, ... (switch.vim, on trial) |
+
+Unicode: in insert mode type `\` plus a name, then a space or any
+non-matching key: `\to` gives `→`, `\and` `∧`, `\forall` `∀`, `\alpha` `α`,
+`\<` `⟨`. There is no popup listing the names. To go the other way, put the
+cursor on a symbol and press `\\`: it shows how to type it.
 
 ## LaTeX (VimTeX + texlab)
 

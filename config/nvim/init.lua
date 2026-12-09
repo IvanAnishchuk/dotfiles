@@ -68,6 +68,10 @@ vim.pack.add({
   gh('MeanderingProgrammer/render-markdown.nvim'),
   -- on trial: ys / cs / ds to add, change, delete surrounding pairs
   gh('kylechui/nvim-surround'),
+  -- on trial: scrollbar with marks (search, diagnostics, git hunks), and gs
+  -- to cycle related tokens (Lean definitions come from lean.nvim)
+  gh('lewis6991/satellite.nvim'),
+  gh('AndrewRadev/switch.vim'),
   -- LaTeX: compile, viewer, text objects (\l... keys)
   gh('lervag/vimtex'),
   -- on trial: debugger (<space>d...); dap-ui needs nvim-nio
@@ -464,6 +468,18 @@ require('coverage').setup()
 -- plugin reads this global when it loads.
 vim.g.lean_config = { mappings = true }
 
+-- On trial: satellite.nvim, a scrollbar on the right edge with marks for the
+-- cursor, search hits, diagnostics and git hunks, in every buffer.
+-- :SatelliteDisable switches it off for the session.
+-- lean.nvim ships a handler that would also mark the part of a Lean file
+-- still being checked (require('lean.satellite')), but as of 2026-12 it
+-- calls satellite.async.winbuf_pred, which satellite.nvim no longer has,
+-- and errors on every redraw. Left out until one side catches up.
+require('satellite').setup({})
+
+-- On trial: switch.vim. gs on a word cycles it through related ones; in Lean
+-- (definitions from lean.nvim) simp -> simp?, exact -> refine, and so on.
+
 -- Global mappings.
 -- See `:help vim.diagnostic.*` for documentation on any of the below functions
 -- ([d / ]d are built-in defaults since 0.11.)
@@ -519,6 +535,8 @@ miniclue.setup({
   triggers = {
     { mode = { 'n', 'x' }, keys = '<Leader>' },
     { mode = { 'n', 'x' }, keys = '<Space>' },
+    -- the local leader: Lean (infoview) and LaTeX (\l...) keys
+    { mode = 'n', keys = '<LocalLeader>' },
     { mode = { 'n', 'x' }, keys = 'g' },
     { mode = 'n', keys = '[' },
     { mode = 'n', keys = ']' },
