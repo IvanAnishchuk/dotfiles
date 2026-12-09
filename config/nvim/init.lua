@@ -584,6 +584,54 @@ require('treesitter-context').setup({ max_lines = 3 })
 -- Completion. The menu opens as you type. <Tab>/<S-Tab> (or <C-n>/<C-p>,
 -- or the arrows) roll through it, <C-e> dismisses, <C-space> opens the menu
 -- or toggles the docs.
+-- Solidity: forge lsp (1.8.6) completes the symbols in scope and the built-in
+-- globals only, no keywords and no elementary types, and blink shows buffer
+-- words only when the server returns nothing. This blink source supplies
+-- both lists. It is defined through package.preload to keep the config in
+-- one file.
+package.preload['solidity_words'] = function()
+  local kinds = require('blink.cmp.types').CompletionItemKind
+  local items = {}
+  local function add(kind, words)
+    for _, word in ipairs(words) do
+      items[#items + 1] = { label = word, kind = kind }
+    end
+  end
+  add(kinds.Keyword, vim.split(
+    'abstract anonymous as assembly break calldata catch constant constructor '
+      .. 'continue contract delete do else emit enum error event external '
+      .. 'fallback false for from function if immutable import indexed '
+      .. 'interface internal is library mapping memory modifier new override '
+      .. 'payable pragma private public pure receive return returns storage '
+      .. 'struct super this transient true try type unchecked using view '
+      .. 'virtual while wei gwei ether seconds minutes hours days weeks',
+    ' '
+  ))
+  local types = { 'address', 'bool', 'string', 'bytes', 'uint', 'int' }
+  for n = 1, 32 do
+    vim.list_extend(types, { 'bytes' .. n, 'uint' .. n * 8, 'int' .. n * 8 })
+  end
+  add(kinds.Struct, types)
+
+  local source = {}
+  function source.new()
+    return setmetatable({}, { __index = source })
+  end
+  function source.enabled()
+    return vim.bo.filetype == 'solidity'
+  end
+  function source.get_completions(_, _, callback)
+    -- A copy each time: blink writes its own fields into the items.
+    callback({
+      items = vim.deepcopy(items),
+      is_incomplete_forward = false,
+      is_incomplete_backward = false,
+    })
+    return function() end
+  end
+  return source
+end
+
 require('blink.cmp').setup({
   keymap = {
     preset = 'default',
@@ -600,8 +648,9 @@ require('blink.cmp').setup({
   completion = { list = { selection = { preselect = false, auto_insert = true } } },
   appearance = { nerd_font_variant = 'mono' },
   sources = {
-    default = { 'lsp', 'path', 'snippets', 'buffer', 'lean_abbreviations' },
+    default = { 'lsp', 'path', 'snippets', 'buffer', 'lean_abbreviations', 'solidity_words' },
     providers = {
+      solidity_words = { name = 'Solidity', module = 'solidity_words' },
       -- Lean unicode abbreviations: after "\", the menu lists the names that
       -- match and the symbol each gives. Only active in Lean buffers. Comes
       -- from my lean.nvim fork (lua/lean/blink.lua).
