@@ -98,17 +98,27 @@ fixes, which can delete unused imports.
 
 Gutter marks: added, changed and removed lines since the last commit.
 
-## Tests (vim-test)
+## Tests (vim-test, and neotest for Python)
 
-Runs in a terminal split; the runner is picked from the project (pytest,
-go test, cargo test, forge test, ...).
+Python goes through neotest (on trial): each test gets a pass / fail sign in
+the gutter, the failing line carries the assertion message as a diagnostic,
+and failures are in the quickfix list (`:copen`). The interpreter is the
+active venv, else a venv directory in the project root, else what pipenv /
+poetry / uv report, else `python3`.
+
+Everything else goes through vim-test: a terminal split, with the runner
+picked from the project (go test, cargo test, forge test, ...).
 
 | Key | What |
 |---|---|
 | `,tn` | Test nearest to the cursor |
 | `,tf` | Test this file |
 | `,ts` | Test the whole suite |
-| `,tl` | Rerun the last test |
+| `,tl` | Rerun the last test, from any buffer |
+| `,to` | Python: full output of the test under the cursor, in a float |
+| `,tt` | Python: toggle the test tree (`r` runs, `o` shows output, `i` jumps to the test) |
+| `,tx` | Python: stop the running tests |
+| `,td` | Python: debug the test nearest to the cursor (set a breakpoint with `<space>db` first) |
 
 ## On trial
 

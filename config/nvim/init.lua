@@ -40,7 +40,11 @@ vim.pack.add({
   gh('neomake/neomake'),
   -- test
   gh('vim-test/vim-test'),
-  -- coverage
+  -- on trial: test results in the buffer, Python only (needs plenary and
+  -- nvim-nio, both listed here already)
+  gh('nvim-neotest/neotest'),
+  gh('nvim-neotest/neotest-python'),
+  -- coverage (plenary is also what neotest needs)
   gh('nvim-lua/plenary.nvim'),
   gh('andythigpen/nvim-coverage'),
 
@@ -713,7 +717,14 @@ dap.listeners.before.launch.dapui_config = function() dapui.open() end
 dap.listeners.before.event_terminated.dapui_config = function() dapui.close() end
 dap.listeners.before.event_exited.dapui_config = function() dapui.close() end
 
-dap.adapters.python = { type = 'executable', command = 'debugpy-adapter' }
+dap.adapters.python = {
+  type = 'executable',
+  command = 'debugpy-adapter',
+  -- debugpy takes longer than nvim-dap's 4 seconds to answer when it starts
+  -- pytest; without this nvim-dap warns "Debug adapter didn't respond" and
+  -- then stops at the breakpoint anyway
+  options = { initialize_timeout_sec = 20 },
+}
 dap.configurations.python = {
   {
     type = 'python',
@@ -801,10 +812,71 @@ vim.keymap.set({ 'n', 'v' }, '<space>de', dapui.eval, { desc = 'Evaluate under c
 -- stays visible and scrollable; it picks the runner from the project
 -- (pytest, go test, cargo test, forge test, ...).
 vim.g['test#strategy'] = 'neovim'
-vim.keymap.set('n', '<Leader>tn', '<Cmd>TestNearest<CR>', { desc = 'Test nearest to the cursor' })
-vim.keymap.set('n', '<Leader>tf', '<Cmd>TestFile<CR>', { desc = 'Test this file' })
-vim.keymap.set('n', '<Leader>ts', '<Cmd>TestSuite<CR>', { desc = 'Test the whole suite' })
-vim.keymap.set('n', '<Leader>tl', '<Cmd>TestLast<CR>', { desc = 'Rerun the last test' })
+
+-- On trial: neotest for the filetypes below. It reads the results per test,
+-- so a pass or a failure is a sign next to the test, the failing line gets
+-- the assertion message as a diagnostic, and failures land in the quickfix
+-- list. Every other filetype keeps vim-test under the same keys. To cover
+-- another language, add its adapter here and its filetype to the table.
+-- neotest-python finds the interpreter itself: the active venv, a venv
+-- directory in the project root, then pipenv / poetry / uv, then python3.
+local neotest_filetypes = { python = true }
+local neotest_loaded = false
+local function neotest()
+  local nt = require('neotest')
+  if not neotest_loaded then
+    -- set up on first use: nothing is loaded or scanned until a test key
+    nt.setup({
+      adapters = { require('neotest-python')({ dap = { justMyCode = false } }) },
+    })
+    neotest_loaded = true
+  end
+  return nt
+end
+
+local last_test_runner = 'vim-test'
+---@param with_neotest fun(nt: table) what to do in a neotest filetype
+---@param vim_test_cmd string the vim-test command for everything else
+local function run_tests(with_neotest, vim_test_cmd)
+  return function()
+    if neotest_filetypes[vim.bo.filetype] then
+      last_test_runner = 'neotest'
+      with_neotest(neotest())
+    else
+      last_test_runner = 'vim-test'
+      vim.cmd(vim_test_cmd)
+    end
+  end
+end
+
+vim.keymap.set('n', '<Leader>tn', run_tests(function(nt) nt.run.run() end, 'TestNearest'),
+  { desc = 'Test nearest to the cursor' })
+vim.keymap.set('n', '<Leader>tf', run_tests(function(nt) nt.run.run(vim.fn.expand('%:p')) end, 'TestFile'),
+  { desc = 'Test this file' })
+vim.keymap.set('n', '<Leader>ts', run_tests(function(nt) nt.run.run(vim.fn.getcwd()) end, 'TestSuite'),
+  { desc = 'Test the whole suite' })
+vim.keymap.set('n', '<Leader>tl', function()
+  -- whichever runner ran last, from any buffer
+  if last_test_runner == 'neotest' then
+    neotest().run.run_last()
+  else
+    vim.cmd('TestLast')
+  end
+end, { desc = 'Rerun the last test' })
+vim.keymap.set('n', '<Leader>to', function() neotest().output.open({ enter = true }) end,
+  { desc = 'Output of the test under the cursor' })
+vim.keymap.set('n', '<Leader>tt', function() neotest().summary.toggle() end,
+  { desc = 'Toggle the test tree' })
+vim.keymap.set('n', '<Leader>tx', function() neotest().run.stop() end,
+  { desc = 'Stop the running tests' })
+vim.keymap.set('n', '<Leader>td', function()
+  if neotest_filetypes[vim.bo.filetype] then
+    last_test_runner = 'neotest'
+    neotest().run.run({ strategy = 'dap' })
+  else
+    vim.notify('Debugging a test is set up for Python only', vim.log.levels.WARN)
+  end
+end, { desc = 'Debug the test nearest to the cursor' })
 
 -- Coverage gutter marks. setup() is what creates :Coverage, :CoverageToggle
 -- and :CoverageSummary; they read an existing report (.coverage, lcov.info).
