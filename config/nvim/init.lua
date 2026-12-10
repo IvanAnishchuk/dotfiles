@@ -7,7 +7,13 @@ vim.o.undofile = true      -- undo history survives closing the file
 vim.o.ignorecase = true    -- case-insensitive search...
 vim.o.smartcase = true     -- ...unless the pattern has a capital letter
 vim.o.signcolumn = 'yes'   -- always there, so text doesn't shift when a diagnostic appears
-vim.o.number = true        -- line numbers (add relativenumber in local.lua if wanted)
+-- Relative line numbers, with the real number on the cursor's line only
+vim.o.number = true
+vim.o.relativenumber = true
+-- Crosshair on the cursor: its line and its column get a faint background
+-- (the colours are set after the colorscheme, below)
+vim.o.cursorline = true
+vim.o.cursorcolumn = true
 -- Indent with 4 spaces unless a filetype plugin says otherwise (make and go
 -- keep their tabs through their ftplugins).
 vim.o.expandtab = true
@@ -553,6 +559,48 @@ require("conform").setup({
 
 -- Colorscheme. Plain 'tokyonight' is the moon variant; the others are
 -- tokyonight-night (darkest), tokyonight-storm and tokyonight-day (light).
+-- The cursor's line and column: the theme's own CursorLine is fairly strong,
+-- and a column in that colour next to it is loud. Use the Normal background
+-- moved a small step towards the text colour, whatever the theme (lighter on
+-- a dark one, darker on a light one). `crosshair_strength` is that step:
+-- 0 is invisible, 1 is the text colour.
+local crosshair_strength = 0.05
+local function set_crosshair_colours()
+  local normal = vim.api.nvim_get_hl(0, { name = 'Normal', link = false })
+  if not (normal.bg and normal.fg) then return end
+  local function channel(shift)
+    local bg = bit.band(bit.rshift(normal.bg, shift), 0xff)
+    local fg = bit.band(bit.rshift(normal.fg, shift), 0xff)
+    return math.floor(bg + (fg - bg) * crosshair_strength + 0.5)
+  end
+  local faint = bit.bor(bit.lshift(channel(16), 16), bit.lshift(channel(8), 8), channel(0))
+  vim.api.nvim_set_hl(0, 'CursorLine', { bg = faint })
+  vim.api.nvim_set_hl(0, 'CursorColumn', { bg = faint })
+end
+local crosshair_group = vim.api.nvim_create_augroup('crosshair', { clear = true })
+vim.api.nvim_create_autocmd('ColorScheme', { group = crosshair_group, callback = set_crosshair_colours })
+-- Only the window the cursor is in shows the crosshair, and only for file
+-- buffers: pickers, the quickfix list, terminals and the like keep whatever
+-- cursor line they set themselves and never get the column.
+vim.api.nvim_create_autocmd({ 'WinEnter', 'BufWinEnter' }, {
+  group = crosshair_group,
+  callback = function()
+    if vim.bo.buftype == '' then
+      vim.wo.cursorline, vim.wo.cursorcolumn = true, true
+    else
+      vim.wo.cursorcolumn = false
+    end
+  end,
+})
+vim.api.nvim_create_autocmd('WinLeave', {
+  group = crosshair_group,
+  callback = function()
+    if vim.bo.buftype == '' then
+      vim.wo.cursorline, vim.wo.cursorcolumn = false, false
+    end
+  end,
+})
+
 vim.cmd.colorscheme('tokyonight')
 
 -- Statusline: mode | git branch, changed lines, diagnostic counts | file path
