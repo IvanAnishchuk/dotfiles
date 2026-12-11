@@ -196,9 +196,87 @@ vim.lsp.config('basedpyright', {
     basedpyright = { analysis = { typeCheckingMode = 'standard' } },
   },
 })
+-- mypy plugins (Django, DRF, pydantic) are loaded by mypy alone: zuban reads
+-- the plugins line of a mypy config and ignores it without a message, and no
+-- other server has them. For a project whose mypy config names plugins, the
+-- real mypy runs through pylsp with pylsp-mypy, on save, and its diagnostics
+-- replace zuban's (zuban keeps hover, completion and the rest). pylsp-mypy
+-- runs the mypy it finds first on PATH, so pylsp itself can be the system
+-- one, but mypy and its plugins must be in the project's .venv. Returns that
+-- venv, or nil when the project is not such a project or pylsp is missing.
+local mypy_owns_diagnostics = true -- false: show zuban's diagnostics as well
+local function mypy_plugin_venv(root)
+  if not root or vim.fn.executable('pylsp') == 0 then
+    return nil
+  end
+  local venv = root .. '/.venv'
+  if not vim.uv.fs_stat(venv .. '/bin/mypy') then
+    return nil
+  end
+  for _, name in ipairs({ 'mypy.ini', '.mypy.ini', 'setup.cfg', 'pyproject.toml' }) do
+    local file = io.open(root .. '/' .. name)
+    if file then
+      local text = '\n' .. file:read('*a')
+      file:close()
+      -- In setup.cfg and pyproject.toml the key must sit in mypy's own table.
+      local section = text
+      if name == 'setup.cfg' then
+        section = text:match('\n%[mypy%](.-)\n%[') or text:match('\n%[mypy%](.*)')
+      elseif name == 'pyproject.toml' then
+        section = text:match('\n%[tool%.mypy%](.-)\n%[') or text:match('\n%[tool%.mypy%](.*)')
+      end
+      if section and section:find('\nplugins%s*=') then
+        return venv
+      end
+    end
+  end
+  return nil
+end
+
 vim.lsp.config('ty', { root_dir = python_root_dir('ty') })
-vim.lsp.config('zuban', { root_dir = python_root_dir('zuban') })
+vim.lsp.config('zuban', {
+  root_dir = python_root_dir('zuban'),
+  on_init = function(client)
+    if mypy_owns_diagnostics and mypy_plugin_venv(client.root_dir) then
+      client.server_capabilities.diagnosticProvider = nil
+      client.handlers['textDocument/publishDiagnostics'] = function() end
+    end
+  end,
+})
 vim.lsp.config('pyrefly', { root_dir = python_root_dir('pyrefly') })
+local pylsp_off = { enabled = false }
+vim.lsp.config('pylsp', {
+  cmd = function(dispatchers, config)
+    local venv = mypy_plugin_venv(config.root_dir)
+    return vim.lsp.rpc.start({ 'pylsp' }, dispatchers, {
+      cwd = config.root_dir,
+      env = venv and { VIRTUAL_ENV = venv, PATH = venv .. '/bin:' .. vim.env.PATH } or nil,
+    })
+  end,
+  root_dir = function(bufnr, on_dir)
+    local root = vim.fs.root(bufnr, python_root_markers)
+    if python_checker_for(bufnr) == 'zuban' and mypy_plugin_venv(root) then
+      on_dir(root)
+    end
+  end,
+  settings = {
+    pylsp = {
+      -- A bridge to mypy and nothing else: ruff lints, zuban does the rest.
+      -- dmypy: 0.75 s per save against 1.5 s (first check 3.4 s), measured
+      -- 2026-12-11 on the Django project of python-lsp-bench.
+      plugins = {
+        pylsp_mypy = { enabled = true, dmypy = true, live_mode = false, report_progress = true },
+        pycodestyle = pylsp_off, pyflakes = pylsp_off, mccabe = pylsp_off, pylint = pylsp_off,
+        flake8 = pylsp_off, autopep8 = pylsp_off, yapf = pylsp_off, pydocstyle = pylsp_off,
+        rope_autoimport = pylsp_off, rope_completion = pylsp_off, preload = pylsp_off,
+        jedi_completion = pylsp_off, jedi_hover = pylsp_off, jedi_definition = pylsp_off,
+        jedi_references = pylsp_off, jedi_signature_help = pylsp_off, jedi_symbols = pylsp_off,
+        jedi_rename = pylsp_off, jedi_type_definition = pylsp_off,
+      },
+    },
+  },
+})
+vim.lsp.enable('pylsp')
 vim.lsp.enable('basedpyright')
 vim.lsp.enable('pyrefly')
 vim.lsp.enable('ty')
