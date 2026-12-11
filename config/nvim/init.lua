@@ -792,8 +792,9 @@ require('lualine').setup({
 -- depend on its own syntax files, and it asks not to have tree-sitter
 -- highlighting on for tex buffers.
 local ts_langs = {
-  'bash', 'bibtex', 'cpp', 'go', 'javascript', 'json', 'markdown_inline', 'python',
-  'rust', 'solidity', 'toml', 'tsx', 'typescript', 'yaml',
+  'bash', 'bibtex', 'cpp', 'go', 'groovy', 'java', 'javascript', 'json', 'kotlin',
+  'markdown_inline', 'python', 'rust', 'solidity', 'toml', 'tsx', 'typescript', 'xml',
+  'yaml',
 }
 require('nvim-treesitter').install(ts_langs, { max_jobs = 2 })
 
