@@ -51,9 +51,9 @@ Tree-sitter parsers beyond the bundled ones are built by nvim-treesitter from th
 
 ## Session environment, Android Studio, Gradle
 
-`bash_profile` (`~/.bash_profile`) is the environment of the graphical session: GDM starts GNOME through a login shell, gnome-shell copies that process's environment (`/etc/user/init.d/gnome-shell-wayland`), and menu-launched applications inherit it. `bashrc` returns early there (not interactive), and bash never reads `profile` while `~/.bash_profile` exists. A variable an application started from the menu must see goes in `bash_profile`; it takes effect at the next login.
+`profile` (`~/.profile`) is the environment of the graphical session: GDM starts GNOME through a login shell, gnome-shell copies that process's environment (`/etc/user/init.d/gnome-shell-wayland`), and menu-launched applications inherit it. Bash reads `~/.bash_profile` in place of `~/.profile`, so `bash_profile` does nothing but source `profile`; keep it that way. `bashrc` returns early there (not interactive). A variable an application started from the menu must see goes in `profile`, in POSIX sh; it takes effect at the next login.
 
-`config/android-studio/studio64.vmoptions` holds the IDE's JVM options, found through `STUDIO_VM_OPTIONS` (set in `bash_profile`) so nothing lives in `~/.config/Google/AndroidStudio<version>/`, which is renamed every release. The launcher merges it over the packaged `/opt/android-studio/bin/studio64.vmoptions`: list only differences. Don't set `STUDIO_JDK` or `STUDIO_GRADLE_JDK`.
+`config/android-studio/studio64.vmoptions` holds the IDE's JVM options, found through `STUDIO_VM_OPTIONS` (set in `profile`) so nothing lives in `~/.config/Google/AndroidStudio<version>/`, which is renamed every release. The launcher merges it over the packaged `/opt/android-studio/bin/studio64.vmoptions`: list only differences. Don't set `STUDIO_JDK` or `STUDIO_GRADLE_JDK`.
 
 `gradle/gradle.properties` (`~/.gradle/gradle.properties`; `~/.gradle` itself is a symlink to the data disk) overrides project values key by key for every Gradle project. `org.gradle.jvmargs` is deliberately not set there: a global value would replace a project's whole flag list (teku's `--add-exports`). No global configuration cache either.
 

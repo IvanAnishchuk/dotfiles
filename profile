@@ -28,3 +28,9 @@ fi
 #fi
 
 export PATH="$HOME/.cargo/bin:$PATH"
+
+# uv
+export PATH="$HOME/.local/bin:$PATH"
+
+# Android Studio: user JVM options kept outside the versioned config directory.
+export STUDIO_VM_OPTIONS="$HOME/.config/android-studio/studio64.vmoptions"

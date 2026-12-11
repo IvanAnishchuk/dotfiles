@@ -1,5 +1,5 @@
 # Android Studio JVM options, independent of the IDE version. STUDIO_VM_OPTIONS
-# (exported in ~/.bash_profile) points the launcher here, so nothing has to live
+# (exported in ~/.profile) points the launcher here, so nothing has to live
 # in ~/.config/Google/AndroidStudio<version>/, which is renamed every release.
 #
 # The launcher merges this over /opt/android-studio/bin/studio64.vmoptions, so

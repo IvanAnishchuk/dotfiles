@@ -1,18 +1,10 @@
-# /etc/skel/.bash_profile
-
-# This file is sourced by bash for login shells.  The following line
-# runs your .bashrc and is recommended by the bash info pages.
-if [[ -f ~/.bashrc ]] ; then
-	. ~/.bashrc
+# Sourced by bash for login shells, in place of ~/.profile (bash skips that one
+# while this file exists). Everything lives in ~/.profile; it sources ~/.bashrc
+# for bash itself.
+#
+# GDM starts the GNOME session through a login shell, so what ~/.profile
+# exports is the environment of the whole graphical session, applications
+# started from the menu included. It takes effect at the next login.
+if [[ -f ~/.profile ]] ; then
+	. ~/.profile
 fi
-
-# GDM starts the GNOME session through a login shell, so the exports below are
-# the environment of the whole graphical session (applications started from the
-# menu included). ~/.bashrc returns early there, since that shell is not
-# interactive; bash never reads ~/.profile while this file exists.
-
-# uv
-export PATH="$HOME/.local/bin:$PATH"
-
-# Android Studio: user JVM options kept outside the versioned config directory.
-export STUDIO_VM_OPTIONS="$HOME/.config/android-studio/studio64.vmoptions"
