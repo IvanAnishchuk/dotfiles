@@ -123,12 +123,18 @@ vim.pack.add({
 -- configures. zuban when it is set up for mypy (mypy.ini, .mypy.ini, a
 -- [mypy] section in setup.cfg, a [tool.mypy] or [tool.zuban] table in
 -- pyproject.toml): zuban reads that configuration and reports what mypy
--- would, and it wins even when pyright is configured too. Otherwise ty when
--- the project has a ty.toml or a [tool.ty] table (and no pyright
--- configuration); basedpyright (the pyright fork) for everything else, so
--- also for projects with no configuration at all. ruff always runs next to
--- the checker, for lint and formatting. mypy itself stays on demand:
+-- would, and it wins even when pyright is configured too. Otherwise pyrefly
+-- when the project has a pyrefly.toml or a [tool.pyrefly] table; then ty when
+-- it has a ty.toml or a [tool.ty] table (and no pyright configuration);
+-- basedpyright (the pyright fork) for everything else, so also for projects
+-- with no configuration at all. ruff always runs next to the checker, for
+-- lint and formatting. mypy itself stays on demand:
 -- :Neomake mypy
+-- Measured in ~/src/IvanAnishchuk/python-lsp-bench (report/CONCLUSIONS.md,
+-- 2026-12-11): a second checker next to the first adds at most 2 points of
+-- recall and about 15 times the duplicate lines, so never start two. pyrefly
+-- is only chosen where it is configured: with no config file it runs its
+-- "basic" preset and finds a tenth of what the others do.
 -- For basedpyright, 'standard' is plain pyright's level of strictness; its
 -- own default flags far more. A project's pyproject.toml / pyrightconfig.json
 -- overrides this.
@@ -138,7 +144,7 @@ vim.pack.add({
 -- home directory.
 local python_root_markers = {
   {
-    'ty.toml', 'pyrightconfig.json', 'mypy.ini', '.mypy.ini', 'pyproject.toml',
+    'ty.toml', 'pyrefly.toml', 'pyrightconfig.json', 'mypy.ini', '.mypy.ini', 'pyproject.toml',
     'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git',
   },
 }
@@ -169,6 +175,9 @@ local function python_checker_for(bufnr)
   if mypy then
     return 'zuban'
   end
+  if vim.uv.fs_stat(root .. '/pyrefly.toml') or has_table('pyrefly') then
+    return 'pyrefly'
+  end
   return (ty and not pyright) and 'ty' or 'basedpyright'
 end
 
@@ -189,7 +198,9 @@ vim.lsp.config('basedpyright', {
 })
 vim.lsp.config('ty', { root_dir = python_root_dir('ty') })
 vim.lsp.config('zuban', { root_dir = python_root_dir('zuban') })
+vim.lsp.config('pyrefly', { root_dir = python_root_dir('pyrefly') })
 vim.lsp.enable('basedpyright')
+vim.lsp.enable('pyrefly')
 vim.lsp.enable('ty')
 vim.lsp.enable('zuban')
 vim.lsp.enable('ruff')
