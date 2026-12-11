@@ -1,0 +1,13 @@
+# Fallback only: ruff reads this file when the project has no ruff
+# configuration of its own (ruff.toml, .ruff.toml, or a [tool.ruff] table in
+# pyproject.toml, in the file's directory or any parent). It never changes
+# what a configured project reports.
+#
+# Ruff's defaults (0.17.6: 407 of 977 rules) leave these three out; measured
+# in ~/src/IvanAnishchuk/python-lsp-bench, 2026-12-11.
+[lint]
+extend-select = [
+  "F403", # from module import *
+  "F405", # name that may come from a star import
+  "E711", # comparison to None with == or !=
+]
