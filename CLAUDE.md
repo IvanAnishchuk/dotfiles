@@ -49,6 +49,14 @@ rust-analyzer needs the `rust-analyzer` and `rust-src` USE flags on the active R
 
 Tree-sitter parsers beyond the bundled ones are built by nvim-treesitter from the `ts_langs` list in `init.lua`. Keep `max_jobs = 2` on its `install`/`update` calls: the plugin's default is 100 parallel compiles. The completion icons need a Nerd Font (`media-fonts/symbols-nerd-font` on Gentoo).
 
+## Session environment, Android Studio, Gradle
+
+`bash_profile` (`~/.bash_profile`) is the environment of the graphical session: GDM starts GNOME through a login shell, gnome-shell copies that process's environment (`/etc/user/init.d/gnome-shell-wayland`), and menu-launched applications inherit it. `bashrc` returns early there (not interactive), and bash never reads `profile` while `~/.bash_profile` exists. A variable an application started from the menu must see goes in `bash_profile`; it takes effect at the next login.
+
+`config/android-studio/studio64.vmoptions` holds the IDE's JVM options, found through `STUDIO_VM_OPTIONS` (set in `bash_profile`) so nothing lives in `~/.config/Google/AndroidStudio<version>/`, which is renamed every release. The launcher merges it over the packaged `/opt/android-studio/bin/studio64.vmoptions`: list only differences. Don't set `STUDIO_JDK` or `STUDIO_GRADLE_JDK`.
+
+`gradle/gradle.properties` (`~/.gradle/gradle.properties`; `~/.gradle` itself is a symlink to the data disk) overrides project values key by key for every Gradle project. `org.gradle.jvmargs` is deliberately not set there: a global value would replace a project's whole flag list (teku's `--add-exports`). No global configuration cache either.
+
 ## Git template
 
 `config/git/config` sets `init.templatedir = ~/.config/git_template`, so every `git init` / `git clone` installs the hooks in `config/git_template/hooks/`. They exist mainly to auto-regenerate **ctags** in the background on checkout/commit/merge/rewrite, and to source a `~/.git_template.local/hooks/<name>` override if present. Don't put project-specific logic in them.
