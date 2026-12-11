@@ -17,3 +17,6 @@ venv
 __pycache__
 
 **/.claude/settings.local.json
+
+# Which Python type checkers neovim starts in a project (config/nvim/init.lua)
+.python-checkers

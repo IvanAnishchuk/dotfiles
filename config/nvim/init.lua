@@ -119,21 +119,31 @@ vim.pack.add({
 -- Language servers. Each name is a config shipped by nvim-lspconfig; the
 -- server starts when a matching filetype is opened. Per-server settings go
 -- in a vim.lsp.config('<name>', { ... }) call before the enable line.
--- Python: one type checker per project, picked by what the project
--- configures. zuban when it is set up for mypy (mypy.ini, .mypy.ini, a
+-- Python: ruff always runs, for lint and formatting, next to every type
+-- checker the project configures: zuban for mypy (mypy.ini, .mypy.ini, a
 -- [mypy] section in setup.cfg, a [tool.mypy] or [tool.zuban] table in
--- pyproject.toml): zuban reads that configuration and reports what mypy
--- would, and it wins even when pyright is configured too. Otherwise pyrefly
--- when the project has a pyrefly.toml or a [tool.pyrefly] table; then ty when
--- it has a ty.toml or a [tool.ty] table (and no pyright configuration);
--- basedpyright (the pyright fork) for everything else, so also for projects
--- with no configuration at all. ruff always runs next to the checker, for
--- lint and formatting. mypy itself stays on demand:
+-- pyproject.toml; zuban reads that configuration and reports what mypy
+-- would), pyrefly for a pyrefly.toml or a [tool.pyrefly] table, basedpyright
+-- (the pyright fork) for pyrightconfig.json or a [tool.pyright] /
+-- [tool.basedpyright] table, ty for a ty.toml or a [tool.ty] table. A project
+-- that configures none gets basedpyright. mypy itself stays on demand:
 -- :Neomake mypy
+-- A project that configures two checkers gets both, as its CI does. When
+-- several run, the first of python_checker_order owns hover, completion,
+-- definition, references and rename, and the others only report diagnostics
+-- and offer code actions.
+-- A file named .python-checkers in the project root overrides the detection:
+-- the names of the checkers to start, separated by spaces, the first one
+-- owning hover and the rest ("zuban basedpyright"). It is in the global git
+-- ignore file, so it stays out of the project's history.
+-- :PythonCheckers shows the choice for the current buffer.
 -- Measured in ~/src/IvanAnishchuk/python-lsp-bench (report/CONCLUSIONS.md,
--- 2026-12-11): a second checker next to the first adds at most 2 points of
--- recall and about 15 times the duplicate lines, so never start two. pyrefly
--- is only chosen where it is configured: with no config file it runs its
+-- 2026-12-11): over the whole corpus a second checker adds at most 2 points
+-- of recall and about 15 times the duplicate lines, so a second one is never
+-- started unasked. The override file is for the two kinds of project where
+-- basedpyright does add findings to a fast checker: numpy/pandas code (80 of
+-- 96 defects against 68) and unannotated code (32 of 53 against 22). pyrefly
+-- is only started where it is configured: with no config file it runs its
 -- "basic" preset and finds a tenth of what the others do.
 -- For basedpyright, 'standard' is plain pyright's level of strictness; its
 -- own default flags far more. A project's pyproject.toml / pyrightconfig.json
@@ -144,51 +154,101 @@ vim.pack.add({
 -- home directory.
 local python_root_markers = {
   {
-    'ty.toml', 'pyrefly.toml', 'pyrightconfig.json', 'mypy.ini', '.mypy.ini', 'pyproject.toml',
-    'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git',
+    '.python-checkers', 'ty.toml', 'pyrefly.toml', 'pyrightconfig.json', 'mypy.ini', '.mypy.ini',
+    'pyproject.toml', 'setup.py', 'setup.cfg', 'requirements.txt', 'Pipfile', '.git',
   },
 }
 
-local function python_checker_for(bufnr)
-  local root = vim.fs.root(bufnr, python_root_markers)
+-- Also the order of preference for hover and completion: zuban is the only
+-- one with full completion marks in the bench and the fastest after an edit;
+-- ty returns no completions when an identifier follows the cursor.
+local python_checker_order = { 'zuban', 'pyrefly', 'basedpyright', 'ty' }
+
+-- The checkers for a project root, the first one owning hover and the rest,
+-- and where the choice came from.
+local function python_checkers_at(root)
   if not root then
-    return 'basedpyright'
+    return { 'basedpyright' }, 'no project root'
   end
   local function read(name)
     local file = io.open(root .. '/' .. name)
     if not file then
-      return ''
+      return nil
     end
     local text = file:read('*a')
     file:close()
     return text
   end
-  local pyproject = read('pyproject.toml')
+
+  local override = read('.python-checkers')
+  if override then
+    local chosen, unknown = {}, {}
+    for line in override:gmatch('[^\n]+') do
+      for name in line:gsub('#.*', ''):gmatch('[%w_-]+') do
+        if not vim.list_contains(python_checker_order, name) then
+          unknown[#unknown + 1] = name
+        elseif not vim.list_contains(chosen, name) then
+          chosen[#chosen + 1] = name
+        end
+      end
+    end
+    if #unknown > 0 then
+      vim.notify_once(
+        ('%s/.python-checkers: unknown checker %s (known: %s)'):format(
+          root, table.concat(unknown, ', '), table.concat(python_checker_order, ', ')),
+        vim.log.levels.WARN)
+    end
+    if #chosen > 0 then
+      return chosen, '.python-checkers'
+    end
+  end
+
+  local pyproject = read('pyproject.toml') or ''
   local function has_table(tool)
     return pyproject:find('\n%[tool%.' .. tool .. '[%].]') ~= nil or pyproject:find('^%[tool%.' .. tool .. '[%].]') ~= nil
   end
-  local pyright = vim.uv.fs_stat(root .. '/pyrightconfig.json') or has_table('pyright') or has_table('basedpyright')
-  local ty = vim.uv.fs_stat(root .. '/ty.toml') or has_table('ty')
-  local mypy = vim.uv.fs_stat(root .. '/mypy.ini') or vim.uv.fs_stat(root .. '/.mypy.ini')
-    or has_table('mypy') or has_table('zuban')
-    or ('\n' .. read('setup.cfg')):find('\n%[mypy%]') ~= nil
-  if mypy then
-    return 'zuban'
+  local function exists(name)
+    return vim.uv.fs_stat(root .. '/' .. name) ~= nil
   end
-  if vim.uv.fs_stat(root .. '/pyrefly.toml') or has_table('pyrefly') then
-    return 'pyrefly'
+  local configured = {
+    zuban = exists('mypy.ini') or exists('.mypy.ini') or has_table('mypy') or has_table('zuban')
+      or ('\n' .. (read('setup.cfg') or '')):find('\n%[mypy%]') ~= nil,
+    pyrefly = exists('pyrefly.toml') or has_table('pyrefly'),
+    basedpyright = exists('pyrightconfig.json') or has_table('pyright') or has_table('basedpyright'),
+    ty = exists('ty.toml') or has_table('ty'),
+  }
+  local chosen = vim.tbl_filter(function(name)
+    return configured[name]
+  end, python_checker_order)
+  if #chosen == 0 then
+    return { 'basedpyright' }, 'no checker configured'
   end
-  return (ty and not pyright) and 'ty' or 'basedpyright'
+  return chosen, 'project configuration'
 end
 
--- Start a Python checker on a buffer only if it is the project's one.
+local function python_checkers_for(bufnr)
+  return python_checkers_at(vim.fs.root(bufnr, python_root_markers))
+end
+
+-- Start a Python checker on a buffer only if it is one of the project's.
 local function python_root_dir(server)
   return function(bufnr, on_dir)
-    if python_checker_for(bufnr) == server then
+    if vim.list_contains(python_checkers_for(bufnr), server) then
       on_dir(vim.fs.root(bufnr, python_root_markers) or vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr)))
     end
   end
 end
+
+-- What a checker keeps when another one owns hover and the rest.
+local python_secondary_keeps = {
+  textDocumentSync = true, diagnosticProvider = true, codeActionProvider = true,
+  executeCommandProvider = true, positionEncoding = true, workspace = true,
+}
+
+vim.api.nvim_create_user_command('PythonCheckers', function()
+  local chosen, source = python_checkers_for(0)
+  vim.notify(('%s (%s); ruff always'):format(table.concat(chosen, ', '), source))
+end, { desc = 'Show the Python type checkers chosen for this buffer' })
 
 vim.lsp.config('basedpyright', {
   root_dir = python_root_dir('basedpyright'),
@@ -233,17 +293,28 @@ local function mypy_plugin_venv(root)
   return nil
 end
 
-vim.lsp.config('ty', { root_dir = python_root_dir('ty') })
-vim.lsp.config('zuban', {
-  root_dir = python_root_dir('zuban'),
-  on_init = function(client)
-    if mypy_owns_diagnostics and mypy_plugin_venv(client.root_dir) then
+-- A checker that is not the project's first gives up everything but
+-- diagnostics; zuban also gives those up where the real mypy reports them.
+local function python_on_init(server)
+  return function(client)
+    if python_checkers_at(client.root_dir)[1] ~= server then
+      for capability in pairs(client.server_capabilities) do
+        if not python_secondary_keeps[capability] then
+          client.server_capabilities[capability] = nil
+        end
+      end
+    end
+    if server == 'zuban' and mypy_owns_diagnostics and mypy_plugin_venv(client.root_dir) then
       client.server_capabilities.diagnosticProvider = nil
       client.handlers['textDocument/publishDiagnostics'] = function() end
     end
-  end,
-})
-vim.lsp.config('pyrefly', { root_dir = python_root_dir('pyrefly') })
+  end
+end
+
+vim.lsp.config('basedpyright', { on_init = python_on_init('basedpyright') })
+vim.lsp.config('ty', { root_dir = python_root_dir('ty'), on_init = python_on_init('ty') })
+vim.lsp.config('zuban', { root_dir = python_root_dir('zuban'), on_init = python_on_init('zuban') })
+vim.lsp.config('pyrefly', { root_dir = python_root_dir('pyrefly'), on_init = python_on_init('pyrefly') })
 local pylsp_off = { enabled = false }
 vim.lsp.config('pylsp', {
   cmd = function(dispatchers, config)
@@ -255,7 +326,7 @@ vim.lsp.config('pylsp', {
   end,
   root_dir = function(bufnr, on_dir)
     local root = vim.fs.root(bufnr, python_root_markers)
-    if python_checker_for(bufnr) == 'zuban' and mypy_plugin_venv(root) then
+    if vim.list_contains(python_checkers_for(bufnr), 'zuban') and mypy_plugin_venv(root) then
       on_dir(root)
     end
   end,

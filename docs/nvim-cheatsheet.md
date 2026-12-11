@@ -76,6 +76,7 @@ Error text now shows at the end of the line it belongs to.
 | `<space>e` | Full message in a floating window |
 | `<space>q` | All diagnostics of the buffer in the location list |
 | `:Neomake mypy` | Second opinion from mypy on the current Python file |
+| `:PythonCheckers` | Which Python type checkers run for this buffer, and why. A `.python-checkers` file in the project root (globally git-ignored) overrides the choice: names separated by spaces, e.g. `zuban basedpyright`; the first owns hover and completion |
 
 ## Formatting
 
