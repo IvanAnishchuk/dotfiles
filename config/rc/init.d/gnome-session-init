@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+# Override of /etc/user/init.d/gnome-session-init (gnome-session-openrc 50.0).
+# gnome-session-ctl --signal-init is a one-shot: it signals init over D-Bus and
+# exits 0. The packaged script runs it under supervise-daemon, which respawns it
+# until it gives up and marks the service failed. Run it once instead.
+
+DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+export DBUS_SESSION_BUS_ADDRESS
+
+description="Gnome session init signal"
+
+depend() {
+	after gnome-shell
+}
+
+start() {
+	ebegin "Signalling GNOME session init"
+	/usr/libexec/gnome-session-ctl --signal-init
+	eend $? "gnome-session-ctl --signal-init failed"
+}

@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# XSETTINGS manager for XWayland clients in the OpenRC-driven GNOME Wayland
+# session.
+#
+# In mutter's default (physical) layout mode the compositor does not scale X11
+# windows; every X11 client scales itself from XSETTINGS (Gdk/WindowScalingFactor,
+# Xft/DPI) and the Xft.dpi X resource, all published by gsd-xsettings. On systemd
+# mutter starts it on demand through gnome-session-x11-services.target. Nothing
+# does that here: gnome-session-openrc comments `need gsd-xsettings` out of
+# gnome-settings-daemon, and its gsd-xsettings script hardcodes DISPLAY=:2.
+# Without the daemon every XWayland app (zoom, LibreOffice's gen plugin,
+# anything xcb) renders at 1x / 96 dpi on the scale-2 panel.
+#
+# The wrapper (~/.bin/gsd-xsettings-xwayland) finds the current Xwayland's
+# DISPLAY and auth file on every start, so supervise-daemon's respawn after a
+# gnome-shell restart connects to the new Xwayland.
+
+DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+export DBUS_SESSION_BUS_ADDRESS
+
+supervisor=supervise-daemon
+description="GNOME XSettings daemon for XWayland clients"
+command="${HOME}/.bin/gsd-xsettings-xwayland"
+
+depend() {
+	need dbus
+	after gnome-shell
+}

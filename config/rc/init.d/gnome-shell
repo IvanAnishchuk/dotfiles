@@ -1,0 +1,42 @@
+#!/sbin/openrc-run
+# Override of /etc/user/init.d/gnome-shell (gnome-session-openrc 50.0).
+# The packaged start_pre imports the session leader's environ, PATH included,
+# which drops OpenRC's helper directories: ebegin, eend and service_set_value
+# become "command not found", OpenRC marks gnome-shell failed although
+# supervise-daemon runs it, and gnome-session.gnome then refuses to start.
+# Same import here, with OpenRC's own PATH appended after the session's.
+
+DBUS_SESSION_BUS_ADDRESS="unix:path=${XDG_RUNTIME_DIR}/bus"
+export DBUS_SESSION_BUS_ADDRESS
+output_logger="logger"
+error_logger="logger"
+
+supervisor=supervise-daemon
+description="GNOME Shell"
+command="/usr/bin/gnome-shell"
+command_args="--wayland"
+notify="socket:ready"
+
+pidfile="${XDG_RUNTIME_DIR}/gnome-shell.pid"
+_gsl_file="${XDG_RUNTIME_DIR}/gnome-session-leader.pid"
+
+depend()
+{
+	after dbus
+	after gnome-session-dbus.gnome
+}
+
+start_pre()
+{
+	if ! [ -f "${_gsl_file}" ] ; then
+		eerror "${_gsl_file} doesn't exist, which means you probably started"
+		eerror "this manually, or the gnome-session openrc leader broke."
+		return 1
+	fi
+
+	_rc_path="${PATH}"
+	while read -d $'\0' line ; do
+		export "${line}"
+	done < /proc/$(cat "${_gsl_file}")/environ
+	export PATH="${PATH}:${_rc_path}"
+}

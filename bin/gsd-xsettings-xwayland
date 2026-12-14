@@ -1,0 +1,34 @@
+#!/bin/sh
+# Run gsd-xsettings against this user's current Xwayland.
+#
+# DISPLAY and XAUTHORITY are not in any environ we can read (mutter sets them
+# with setenv() after exec, and the auth file name is random), so both are taken
+# from the command line of the newest Xwayland. Looked up on every start, so a
+# respawn after a gnome-shell restart (new Xwayland, new auth file) finds the
+# new one instead of reusing stale values and crash-looping.
+
+n=0
+while :; do
+	if pid=$(pgrep -u "$(id -u)" -n -x Xwayland); then
+		# argv is NUL-separated; none of mutter's arguments contain blanks.
+		# shellcheck disable=SC2046
+		set -- $(tr '\0' ' ' < "/proc/${pid}/cmdline")
+		DISPLAY=$2
+		XAUTHORITY=
+		while [ $# -gt 1 ]; do
+			[ "$1" = "-auth" ] && XAUTHORITY=$2
+			shift
+		done
+		[ -n "${DISPLAY}" ] && [ -r "${XAUTHORITY}" ] && break
+	fi
+	# mutter starts Xwayland a second or two after gnome-shell is ready.
+	n=$((n + 1))
+	if [ "${n}" -ge 100 ]; then
+		echo "gsd-xsettings-xwayland: no Xwayland with a readable -auth file after 10s" >&2
+		exit 1
+	fi
+	sleep 0.1
+done
+
+export DISPLAY XAUTHORITY
+exec /usr/libexec/gsd-xsettings

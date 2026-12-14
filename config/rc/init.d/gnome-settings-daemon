@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# Override of /etc/user/init.d/gnome-settings-daemon (gnome-session-openrc 50.0).
+# The packaged script only pulls in the gsd-* services and has no command and no
+# start(), so OpenRC reports "nothing to start" and marks it failed. It is a
+# grouping service: same dependencies, with start and stop that do nothing.
+
+description="GNOME Settings Daemon"
+
+depend() {
+	need gsd-a11y-settings
+	need gsd-color
+	need gsd-datetime
+	need gsd-housekeeping
+	need gsd-keyboard
+	need gsd-media-keys
+	need gsd-power
+	need gsd-print-notifications
+	need gsd-rfkill
+	need gsd-screensaver-proxy
+	need gsd-sharing
+	need gsd-sound
+	need gsd-usb-protection
+}
+
+start() {
+	return 0
+}
+
+stop() {
+	return 0
+}
