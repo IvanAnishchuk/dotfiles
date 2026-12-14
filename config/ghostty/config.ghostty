@@ -1,0 +1,39 @@
+# Ghostty. `ghostty +show-config --default --docs` lists every option with its
+# documentation; ctrl+shift+, reloads this file in a running Ghostty.
+
+font-family = Hack
+font-size = 18
+
+# Colours follow GNOME's light/dark setting. The theme files live in
+# ~/.config/ghostty/themes, a theme pack that is not tracked here.
+theme = light:TokyoNight Day,dark:TokyoNight Moon
+# Titlebar and tabs in the theme's colours, not the GTK theme's.
+window-theme = ghostty
+# Never draw text in the background colour (the docs' value for that).
+minimum-contrast = 1.1
+
+window-padding-x = 6
+window-padding-y = 4
+window-padding-balance = true
+# The working directory under the window title (from shell integration).
+window-subtitle = working-directory
+
+# A steady cursor (there is no setting for the blink rate). Programs can
+# still ask for a blinking one.
+cursor-style-blink = false
+
+mouse-hide-while-typing = true
+
+# Over ssh, send TERM=xterm-256color, for hosts without Ghostty's terminfo.
+# no-cursor keeps the block cursor at the prompt (the default makes it a bar
+# there). The other features keep their defaults.
+shell-integration-features = no-cursor,ssh-env
+
+# A desktop notification when a command that ran 10 s or longer finishes in
+# a terminal that is not focused.
+notify-on-command-finish = unfocused
+notify-on-command-finish-action = no-bell,notify
+notify-on-command-finish-after = 10s
+
+# No toast each time a selection is copied.
+app-notifications = no-clipboard-copy
