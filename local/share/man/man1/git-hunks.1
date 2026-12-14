@@ -1,0 +1,340 @@
+.TH GIT-HUNKS 1 2026-12-14 dotfiles "User Commands"
+.SH NAME
+git-hunks \- stage, unstage or stash single hunks by number
+.SH SYNOPSIS
+.B git hunks
+.RB [ \-\-stage " | " \-\-unstage " | " \-\-stash ]
+.B list
+.RB [ \-\-
+.IR pathspec ...]
+.br
+.B git hunks
+.RB [ \-\-stage " | " \-\-unstage " | " \-\-stash ]
+.B apply
+.I token path:k
+.RI ... " " [ \fB\-\-\fP " " pathspec ...]
+.br
+.B git hunks edit
+.I token path:k
+.RI ( file " | " \fB\-\fP )
+.RB [ \-\-
+.IR pathspec ...]
+.br
+.B git hunks \-h
+.SH DESCRIPTION
+.B git hunks
+picks hunks by number and stages, unstages or stashes them without anyone
+answering git's interactive prompts. It is meant for scripts and for tools
+that review a change hunk by hunk first and decide afterwards.
+.PP
+git's own patch mode
+.RB ( "git add \-p" ", " "git reset \-p" ", " "git stash push \-p" )
+splits the hunks, numbers them and applies them;
+.B git hunks
+only answers its prompts, one at a time. The hunks are therefore exactly the
+ones
+.B git add \-p
+would show, with the same boundaries and in the same order.
+.PP
+Work happens in two steps.
+.B list
+prints the hunks with their numbers and a token.
+.B apply
+takes the token and the numbers of the hunks you want. The token guarantees
+that the numbers still mean what you reviewed: if anything changed in
+between,
+.B apply
+refuses and changes nothing.
+.SH FIELDS
+The field selects which two states the hunks lie between, and what
+.B apply
+does with them. It comes before the command;
+.B \-\-stage
+is the default.
+.TP
+.B \-\-stage
+Hunks between the index and the worktree.
+.B apply
+stages them, as
+.B git add \-p
+does. The worktree does not change.
+.TP
+.B \-\-unstage
+Hunks between HEAD and the index.
+.B apply
+unstages them, as
+.B git reset \-p
+does. The worktree does not change.
+.TP
+.B \-\-stash
+Hunks between HEAD and the worktree.
+.B apply
+moves them into a new stash entry and out of the worktree, as
+.B git stash push \-p
+does. The index does not change.
+.SH COMMANDS
+.TP
+.B list
+Print every hunk as a line
+.RS
+.IP
+.B === \fIpath\fB:\fIk\fB/\fIn\fB (\fIkind\fB)
+.RE
+.IP
+followed by the hunk itself. The last line is the word
+.B token
+and the token.
+.I k
+counts the hunks of each file from 1 and
+.I n
+is the number of hunks in that file. The first hunk of each file also shows
+the file's diff header.
+.I kind
+is
+.BR "this hunk" ,
+.BR "mode change" ,
+.B deletion
+or
+.BR addition ,
+the same distinction git's prompts make. With nothing to list it prints
+git's message, such as
+.BR "No changes." ,
+and still the token.
+.B list
+changes nothing.
+.TP
+.B apply
+Apply the hunks named by
+.IB path : k
+references, as
+.B list
+printed them (the
+.BI / n
+part is left out). Give it the token from
+.BR list ,
+and the same field and pathspec, from the same directory. It prints a line
+for each hunk it applies and the command to review the result:
+.B git diff \-\-cached
+or
+.BR "git stash show \-p" .
+.TP
+.B edit
+Stage one hunk in a changed form, as the
+.B e
+answer of
+.B git add \-p
+does: for example a new file without its debugging lines, or a hunk with a
+fixed typo that the worktree keeps for now. Only with
+.BR \-\-stage ,
+one hunk per run. The worktree does not change.
+.IP
+The hunk comes from
+.IR file ,
+or from standard input for
+.BR \- ,
+so a program can generate it and stage it in one step. Write it as
+.B list
+printed it, then change it:
+.RS
+.IP \(bu 2
+change or add lines that start with
+.BR + ;
+.IP \(bu 2
+delete
+.B +
+lines to leave them out;
+.IP \(bu 2
+turn a
+.B \-
+line into context, by replacing the
+.B \-
+with a space, to keep the line;
+.IP \(bu 2
+leave context lines (starting with a space) as they are.
+.RE
+.IP
+The hunk runs from its
+.B @@
+line to the last line that can belong to a hunk; lines before it (list's
+.B ===
+line, the file's diff header) and from the first other line on (list's
+.B token
+line, the next hunk's
+.B ===
+line) are ignored. So the output of
+.B list
+for a file with a single hunk can be piped through a filter into
+.B edit
+as it is. git recounts the line numbers in the
+.B @@
+line itself.
+.IP
+git checks that the edited hunk applies to the index. If it does not,
+.B edit
+discards it, stages nothing, and prints git's error.
+.B git hunks
+offers no edit where git offers none: for a mode change or a deletion it
+refuses.
+.TP
+.BR \-h ", " help
+Print a summary of this page.
+.B git hunks \-\-help
+shows this manual page.
+.SH TOKEN
+The token is the first 12 hex digits of one git object id, computed with
+.B git hash\-object
+over the field, the current directory, the pathspec, HEAD's tree, the index
+entries in the pathspec, and the mode and object id of every tracked
+worktree file in the pathspec. Blob ids are computed as
+.B git add
+would record them, filters included; a submodule counts with the commit
+checked out in it.
+.PP
+.B apply
+computes the token again and compares. It refuses when HEAD, the index or a
+worktree file changed, or when the field, the directory or the pathspec
+differs from the one
+.B list
+used. A successful
+.B apply
+changes the state, so each token works once.
+.SH CHECKS
+Before changing anything,
+.B apply
+runs git's patch mode once answering no to every hunk, and refuses unless
+every named hunk is offered. It then runs it again, answering yes to the
+named hunks only.
+.B edit
+checks the token and the hunk the same way, then answers no up to the hunk,
+edit at it, and quit right after. Every prompt must be a hunk prompt of the
+field, or git's question whether to edit a failed hunk again (answered no);
+any other prompt makes it quit git and stop. If git prints no prompt for 60
+seconds,
+.B git hunks
+quits it and stops too.
+.PP
+Afterwards it compares the state before and after the run:
+.IP \(bu 2
+for
+.B \-\-stage
+and
+.BR \-\-unstage ,
+the index entries of the named files changed, no other index entry changed,
+and the worktree did not change;
+.IP \(bu 2
+for
+.BR \-\-stash ,
+the worktree files of the named files changed, no other worktree file
+changed, the index did not change, and there is a new stash entry.
+.PP
+A failed check is reported with
+.BR "CHECK FAILED" .
+By then git has applied what it was told to, so review the result.
+.SH PATHS
+Pathspecs work as in
+.BR "git add" :
+relative to the current directory, with the whole work tree when none is
+given, and with git's pathspec magic. The
+.I path
+in a
+.IB path : k
+reference is relative to the top of the work tree, as git's diff headers and
+.B list
+show it.
+.PP
+A path with a double quote, a backslash or a control character (a tab or a
+newline included) is shown in git's quoted form: in double quotes, with C
+escapes such as
+.B \e"
+and
+.BR \et ,
+and octal escapes for other control characters, as in
+.BR "\(dqtab\ethere.txt\(dq:1" .
+A reference may give the path that way (in single quotes, so the shell keeps
+it as it is) or as the plain name: a path that starts with a double quote is
+read as quoted. Paths with other characters, such as letters outside ASCII,
+are never quoted.
+.PP
+New files are listed only once git knows about them; mark them with
+.B git add \-N
+.IR file .
+Untracked files cannot be stashed hunk by hunk, as with
+.BR "git stash push \-p" .
+.SH EXIT STATUS
+0 on success, 1 when
+.B apply
+or
+.B edit
+refuses, an edited hunk does not apply, or a check fails, 2 for a usage
+error.
+.SH EXAMPLES
+Stage the second hunk of
+.I src/a.c
+and the only hunk of
+.IR src/b.c :
+.PP
+.EX
+$ git hunks list \-\- src
+=== src/a.c:1/2 (this hunk)
+diff \-\-git a/src/a.c b/src/a.c
+\&...
+=== src/a.c:2/2 (this hunk)
+\&...
+=== src/b.c:1/1 (this hunk)
+\&...
+token 1e2868f11652
+$ git hunks apply 1e2868f11652 src/a.c:2 src/b.c:1 \-\- src
+stage src/a.c:2/2 (this hunk)
+stage src/b.c:1/1 (this hunk)
+done; review with: git diff \-\-cached
+.EE
+.PP
+Stash one hunk and keep the rest:
+.PP
+.EX
+$ git hunks \-\-stash list
+\&...
+token 5f0c2a9e81d4
+$ git hunks \-\-stash apply 5f0c2a9e81d4 notes.md:3
+.EE
+.PP
+Stage a new file without its
+.B set \-x
+line, keeping the line in the worktree:
+.PP
+.EX
+$ git add \-N run.sh
+$ git hunks list \-\- run.sh
+=== run.sh:1/1 (addition)
+\&...
+token 9a41c07e2b55
+$ git hunks list \-\- run.sh | grep \-v \(aq^+set \-x$\(aq |
+      git hunks edit 9a41c07e2b55 run.sh:1 \- \-\- run.sh
+edit run.sh:1/1 (addition)
+done; review with: git diff \-\-cached
+.EE
+.PP
+Stage a changed version of the second hunk of
+.I a.c
+from a file:
+.PP
+.EX
+$ git hunks list \-\- a.c > hunks.txt
+$ $EDITOR hunks.txt      # keep only a.c:2/2, change it
+$ git hunks edit 1e2868f11652 a.c:2 hunks.txt \-\- a.c
+.EE
+.SH LIMITS
+A file whose own name starts with a double quote must be given in the
+quoted form (\(dq\e\(dqname\(dq), since a plain name that starts with one is
+read as quoted. A submodule counts with the commit checked out in it: moving it
+to another commit is a hunk, and changes the token, but changes inside the
+submodule are its own business, as for
+.BR "git add \-p" .
+.B edit
+works with
+.B \-\-stage
+only, on one hunk per run, and not for mode changes or deletions.
+.SH SEE ALSO
+.BR git-add (1),
+.BR git-reset (1),
+.BR git-stash (1)

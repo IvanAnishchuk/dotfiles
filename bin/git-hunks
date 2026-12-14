@@ -1,0 +1,719 @@
+#!/usr/bin/env bash
+# git-hunks: stage, unstage or stash single hunks by number.
+# `git hunks -h` explains how to use it; this comment is about how it works.
+#
+# git's own patch mode (`add -p`, `reset -p`, `stash push -p`) splits the hunks
+# and applies them; this script only answers its prompts. It reads git's output
+# up to each prompt, checks that the prompt is a hunk prompt of the expected
+# kind, and answers y or n, one prompt at a time.
+#
+# - `list` answers n to every prompt, a dry run, and prints what git showed.
+# - The token is one git object id (`git hash-object`) over the field, the
+#   current directory, the pathspec, HEAD's tree, the index entries and the
+#   worktree files' blob ids. The same token means the same hunks, numbered
+#   the same way.
+# - `apply` recomputes the token, does a dry run to check that every named hunk
+#   exists, then the real run, then compares the index and the worktree before
+#   and after.
+# - `edit` checks the same way, then answers n up to the hunk, e at it and q
+#   right after. git's editor is set to copy the given hunk over git's edit
+#   file; git recounts the @@ line and refuses a hunk that does not apply.
+#
+# Any path works: the ones git quotes (double quote, backslash, control
+# characters, tab and newline included) are keys in git's quoted form, as git
+# prints them; see "paths" below. Limits: a submodule counts with the commit
+# checked out in it, not with its own changes; edit works with --stage only.
+# main (at the bottom) runs only when the file is executed; the tests in
+# ~/dotfiles/tests source it to call single functions. So nothing above main
+# may have side effects beyond setting variables, and the shell options are
+# set in main.
+
+# Globals, set once in main at the bottom (set_repo, set_field):
+#   FIELD      stage, unstage or stash
+#   PATCH_CMD  git's patch-mode command for FIELD
+#   VERB       the verb git's prompts use for FIELD: Stage, Unstage or Stash
+#   TOP        the top of the work tree
+#   PREFIX     the current directory, relative to TOP ("" at the top)
+#   SPEC       the pathspec, as given
+# Set by the functions that describe them: PATHS (tracked_paths), PROMPTS, YES
+# and REST (drive), ANSWER (the callbacks), CHECK_PATHS (apply_check_paths),
+# SNAP_INDEX, SNAP_WT and SNAP_STASH (snapshot).
+#
+# The manual page is ~/.local/share/man/man1/git-hunks.1 (git hunks --help);
+# keep it, help_text and this script in step.
+
+# --- messages -------------------------------------------------------------------
+
+die() {
+	printf 'git hunks: %s\n' "$*" >&2
+	exit 1
+}
+
+help_text() {
+	cat <<'EOF'
+usage: git hunks [--stage | --unstage | --stash] list  [-- <pathspec>...]
+       git hunks [--stage | --unstage | --stash] apply <token> <path:k>... [-- <pathspec>...]
+       git hunks edit <token> <path:k> <file | -> [-- <pathspec>...]
+       git hunks -h
+
+Stage, unstage or stash single hunks by number, without answering git's
+interactive prompts yourself. git's own patch mode splits and numbers the
+hunks, so they are the ones `git add -p` would show.
+
+Fields (default --stage):
+  --stage    hunks between the index and the worktree;
+             apply stages them                                  (git add -p)
+  --unstage  hunks between HEAD and the index;
+             apply unstages them                                (git reset -p)
+  --stash    hunks between HEAD and the worktree; apply moves them into
+             a new stash entry and out of the worktree,
+             and leaves the index alone                         (git stash push -p)
+
+Commands:
+  list   Print every hunk as "=== path:k/n (kind)" followed by the hunk, and
+         a "token" line at the end. k counts the hunks of each file from 1;
+         kind is "this hunk", "mode change", "deletion" or "addition".
+  apply  Apply the hunks named by path:k, as list printed them. Give it the
+         token from list, and the same field and pathspec, from the same
+         directory.
+  edit   Stage one hunk in a changed form, as the "e" answer of git add -p
+         does. The file (or stdin, for -) holds the hunk as list printed it,
+         changed: edit "+" lines, delete "+" lines, or turn "-" lines into
+         context by replacing the "-" with a space. Lines before the @@
+         line and from the first line that is not a hunk line (such as
+         list's "token" line) are ignored, and git recounts the @@ line
+         itself. The worktree
+         keeps its content. If git finds that the hunk does not apply,
+         nothing is staged. Only with --stage, one hunk per run.
+
+The token stands for the state list saw: HEAD, the index and the worktree
+files in the pathspec. If any of it changed since, apply refuses and changes
+nothing; run list again. A token is used up by a successful apply. After
+applying, git hunks checks that only the named files changed and prints the
+command to review the result.
+
+Pathspecs work as in git add: relative to the current directory, and the
+whole work tree when there are none. path:k references are relative to the
+top of the work tree, as list prints them. A path with a double quote, a
+backslash or a control character is printed in git's quoted form, such as
+"tab\there.txt"; give it that way (in single quotes for the shell), or as
+the plain name.
+
+New files are listed only once git knows about them: git add -N <file>.
+
+Example:
+  $ git hunks list -- src
+  === src/a.c:1/2 (this hunk)
+  @@ -10,7 +10,7 @@
+  ...
+  === src/a.c:2/2 (this hunk)
+  ...
+  token 1e2868f11652
+  $ git hunks apply 1e2868f11652 src/a.c:2 -- src
+  stage src/a.c:2/2 (this hunk)
+  done; review with: git diff --cached
+
+  Stage a new file without its debugging line:
+  $ git add -N run.sh
+  $ git hunks list -- run.sh
+  ...
+  token 9a41c07e2b55
+  $ git hunks list -- run.sh | grep -v '^+set -x$' |
+        git hunks edit 9a41c07e2b55 run.sh:1 - -- run.sh
+
+"git hunks --help" shows the manual page, with more detail.
+EOF
+}
+
+usage() {
+	help_text | sed -n '1,4p' >&2
+	printf 'Run "git hunks -h" for help.\n' >&2
+	exit 2
+}
+
+# --- git -------------------------------------------------------------------------
+
+# Pin git's patch-mode protocol: English prompts, no colour, one answer per
+# line, the diff as git makes it (interactive.diffFilter runs even without
+# colour), a/ b/ prefixes, non-ASCII paths unquoted (paths with a double
+# quote, a backslash or a control character are quoted all the same). No
+# editor, unless edit sets one:
+# git must never wait for one unasked.
+export LC_ALL=C GIT_EDITOR=false
+GIT=(git -c color.ui=never -c color.diff=never -c color.interactive=never
+	-c interactive.singleKey=false -c interactive.diffFilter=cat
+	-c diff.noprefix=false -c diff.mnemonicPrefix=false -c core.quotePath=false)
+
+# --- paths -------------------------------------------------------------------------
+# A path is a key (in hunk references, state lines, messages) in git's quoted
+# form, as git prints it in diff headers and `ls-files` with
+# core.quotePath=false: as it is, unless it contains a double quote, a
+# backslash or a control character; then in double quotes, with C escapes
+# (\" \\ \a \b \t \n \v \f \r) and octal \ooo for the other control
+# characters. That form never contains a tab or a newline, so it is safe in
+# lines. File operations use the path as it is ("raw"), read with -z.
+
+# A raw path that needs quoting. LC_ALL=C makes the range bytes.
+NEEDS_QUOTE_RE=$'[\x01-\x1f\x7f"\\\\]'
+
+# quote_path <raw path>: sets QUOTED to git's quoted form of the path. Sets a
+# variable instead of printing, so that loops over many paths do not fork.
+quote_path() {
+	local p=$1 c i out='"'
+	if ! [[ $p =~ $NEEDS_QUOTE_RE ]]; then
+		QUOTED=$p
+		return
+	fi
+	for ((i = 0; i < ${#p}; i++)); do
+		c=${p:i:1}
+		case $c in
+		'"') out+='\"' ;;
+		\\) out+="\\\\" ;;
+		$'\a') out+='\a' ;;
+		$'\b') out+='\b' ;;
+		$'\t') out+='\t' ;;
+		$'\n') out+='\n' ;;
+		$'\v') out+='\v' ;;
+		$'\f') out+='\f' ;;
+		$'\r') out+='\r' ;;
+		*)
+			if [[ $c =~ $NEEDS_QUOTE_RE ]]; then
+				printf -v c '\\%03o' "'$c"
+			fi
+			out+=$c
+			;;
+		esac
+	done
+	QUOTED=$out'"'
+}
+
+# canonical_ref <path:k>: sets QUOTED to the reference with its path in the
+# quoted form, as list prints it. A path that starts with a double quote is
+# taken as already quoted; any other is quoted here.
+canonical_ref() {
+	local path=${1%:*} k=${1##*:}
+	if [[ $path != '"'* ]]; then
+		quote_path "$path"
+		path=$QUOTED
+	fi
+	QUOTED=$path:$k
+}
+
+# --- state and token -------------------------------------------------------------
+# State lines are "<what>\t<quoted path>", so `cut -f2` gives the path. Paths
+# are relative to TOP, like the ones in git's diff headers. Pathspecs go to git
+# unchanged, so they mean what they would mean to git add.
+
+# index_lines <pathspec>...: the index entries (mode, blob id, stage, quoted
+# path); without -z, ls-files quotes the paths itself.
+index_lines() {
+	"${GIT[@]}" ls-files -s --full-name -- "$@"
+}
+
+# tracked_paths <pathspec>...: sets PATHS to the tracked paths, raw, sorted.
+tracked_paths() {
+	PATHS=()
+	local p
+	while IFS= read -r -d '' p; do
+		PATHS+=("$p")
+	done < <("${GIT[@]}" ls-files -z --full-name -- "$@" | sort -zu)
+}
+
+# worktree_lines <pathspec>...: worktree_of for every tracked path.
+worktree_lines() {
+	tracked_paths "$@"
+	worktree_of "${PATHS[@]}"
+}
+
+# worktree_of <raw path>...: one line per path with the mode and object id
+# that `git add` would record (for a submodule, the commit checked out in it),
+# or "dir" or "deleted", and the quoted path. One git call hashes all regular
+# files; it reads one path per line and unquotes quoted ones, so it gets the
+# quoted form, which works for any name.
+worktree_of() {
+	local -a paths=("$@") regular=() ids=()
+	local p i=0
+	for p in "${paths[@]}"; do
+		if [[ -f $TOP/$p && ! -L $TOP/$p ]]; then
+			quote_path "$p"
+			regular+=("$QUOTED")
+		fi
+	done
+	if ((${#regular[@]})); then
+		mapfile -t ids < <(printf '%s\n' "${regular[@]}" | git -C "$TOP" hash-object --stdin-paths)
+	fi
+	for p in "${paths[@]}"; do
+		quote_path "$p"
+		if [[ -L $TOP/$p ]]; then
+			# git stores a symlink as its target text
+			printf '120000 %s\t%s\n' \
+				"$(printf '%s' "$(readlink -- "$TOP/$p")" | git hash-object --stdin)" "$QUOTED"
+		elif [[ -f $TOP/$p ]]; then
+			if [[ -x $TOP/$p ]]; then
+				printf '100755 %s\t%s\n' "${ids[i]}" "$QUOTED"
+			else
+				printf '100644 %s\t%s\n' "${ids[i]}" "$QUOTED"
+			fi
+			i=$((i + 1))
+		elif [[ -e $TOP/$p/.git ]]; then
+			# a submodule: git records the commit checked out in it
+			printf '160000 %s\t%s\n' \
+				"$(git -C "$TOP/$p" rev-parse -q --verify HEAD || echo none)" "$QUOTED"
+		elif [[ -d $TOP/$p ]]; then
+			# an uninitialised submodule, or a directory where a file was
+			printf 'dir\t%s\n' "$QUOTED"
+		else
+			printf 'deleted\t%s\n' "$QUOTED"
+		fi
+	done
+}
+
+stash_ref() {
+	git rev-parse -q --verify refs/stash || echo none
+}
+
+# token <pathspec>...: 12 hex digits of one git object id over all the state
+# the hunks depend on.
+token() {
+	local s
+	{
+		printf 'field %s\n' "$FIELD"
+		printf 'cwd %s\n' "$PREFIX" # the same pathspec means other files elsewhere
+		for s in "$@"; do
+			quote_path "$s"
+			printf 'pathspec %s\n' "$QUOTED"
+		done
+		printf 'head %s\n' "$(git rev-parse -q --verify 'HEAD^{tree}' || echo none)"
+		index_lines "$@" | sed 's/^/index /'
+		worktree_lines "$@" | sed 's/^/worktree /'
+	} | git hash-object --stdin | cut -c1-12
+}
+
+# changed_paths <before> <after>: the paths whose state lines differ.
+changed_paths() {
+	comm -3 <(sort <<<"$1") <(sort <<<"$2") | sed 's/^\t//' | cut -f2 | sort -u
+}
+
+# --- driving git's patch mode ----------------------------------------------------
+
+# A prompt is a last line ending in "[...]?". Hunk lines start with one of
+# ' ', '+', '-', '@', '\', so they never count as one, even when they end in
+# "]?" themselves.
+ANY_PROMPT_RE='^[^ +@\\-].*\[[^]]*\]\?$'
+# A hunk prompt: "(k/n) <Verb> <kind> [<keys>]?"; the keys are the answers
+# git accepts there, such as "y,n,q,a,d,e,p,?".
+HUNK_PROMPT_RE='^\(([0-9]+)/([0-9]+)\) ([A-Z][a-z]+) (this hunk|mode change|deletion|addition) \[([^]]*)\]\?$'
+# git's question after an edited hunk that does not apply.
+EDIT_AGAIN_RE='^Your edited hunk does not apply\. Edit again'
+# Seconds to wait for git's next prompt before giving up; the tests shorten it.
+READ_TIMEOUT=${GIT_HUNKS_READ_TIMEOUT:-60}
+
+# header_path <line>: the quoted path of a diff header, from
+# 'diff --git a/P b/P' (P) or 'diff --git "a/Q" "b/Q"' ("Q"). Fails on any
+# other shape, such as two different paths.
+header_path() {
+	local rest=${1#diff --git } half q
+	if [[ $rest == '"a/'* ]]; then
+		half=$(((${#rest} - 9) / 2)) # '"a/' Q '" "b/' Q '"'
+		q=${rest:3:half}
+		[[ $rest == "\"a/$q\" \"b/$q\"" ]] || return 1
+		printf '"%s"\n' "$q"
+	elif [[ $rest == a/* ]]; then
+		rest=${rest#a/}
+		half=$(((${#rest} - 3) / 2))
+		[[ ${rest:half} == " b/${rest:0:half}" ]] || return 1
+		printf '%s\n' "${rest:0:half}"
+	else
+		return 1
+	fi
+}
+
+# drive <callback> <pathspec>...
+# Runs PATCH_CMD and answers each of its prompts. For a hunk prompt of FIELD,
+# calls <callback> <path> <k> <n> <kind> <hunk text> <keys> and sends the
+# ANSWER the callback set. After an edit (EDIT_SENT), git's "Edit again?"
+# question gets "n", which discards the edit, and sets EDIT_FAILED and
+# EDIT_ERROR. Any other prompt quits git and aborts. Sets PROMPTS (hunk
+# prompts seen), YES (hunks answered y) and REST (git's output after the last
+# prompt, such as "No changes.").
+drive() {
+	local callback=$1
+	shift
+	local out in pid
+	coproc PATCH { exec "${GIT[@]}" "${PATCH_CMD[@]}" -- "$@" 2>&1; }
+	# shellcheck disable=SC2153 # PATCH_PID is set by coproc
+	pid=$PATCH_PID
+	# Own copies: bash closes the coproc's descriptors once it is reaped.
+	exec {out}<&"${PATCH[0]}" {in}>&"${PATCH[1]}"
+
+	# git prints a hunk, then a prompt ending in "]? ", then waits for a line.
+	# A prompt has no newline, so read in pieces that end at each "?" and look
+	# at the last line of what has come so far: once that is a prompt, the
+	# buffer holds one hunk and its prompt. What follows an answer starts with
+	# the blank git printed after the "?", which is dropped; a prompt git
+	# repeats (after "Edit again? n") comes right after it, on the same line.
+	# If git prints no prompt for READ_TIMEOUT seconds, it is quit: a change
+	# in its output must not leave both sides waiting.
+	local buf='' chunk='' last body line file='' rc
+	PROMPTS=0
+	YES=0
+	while :; do
+		if IFS= read -r -d '?' -t "$READ_TIMEOUT" -u "$out" chunk; then
+			rc=0
+		else
+			rc=$?
+		fi
+		if ((rc > 128)); then
+			printf 'q\n' >&"$in"
+			die "no prompt from git ${PATCH_CMD[*]} for ${READ_TIMEOUT}s; it printed: ${buf}${chunk}"
+		fi
+		((rc == 0)) || break
+		if [[ -z $buf ]]; then
+			chunk=${chunk# }
+		fi
+		buf+=$chunk'?'
+		last=${buf##*$'\n'}
+		[[ $last =~ $ANY_PROMPT_RE ]] || continue
+		body=${buf%"$last"}
+		body=${body#$'\n'}
+		buf=''
+		# The first hunk of each file comes with the file's diff header.
+		while IFS= read -r line; do
+			if [[ $line == 'diff --git '* ]]; then
+				if ! file=$(header_path "$line"); then
+					printf 'q\n' >&"$in"
+					die "unsupported path in: $line"
+				fi
+			fi
+		done <<<"$body"
+		if [[ $last =~ $HUNK_PROMPT_RE && ${BASH_REMATCH[3]} == "$VERB" && -n $file ]]; then
+			PROMPTS=$((PROMPTS + 1))
+			"$callback" "$file" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[4]}" "$body" "${BASH_REMATCH[5]}"
+			if [[ $ANSWER == y ]]; then
+				YES=$((YES + 1))
+			fi
+			printf '%s\n' "$ANSWER" >&"$in"
+		elif [[ $last =~ $EDIT_AGAIN_RE && -n $EDIT_SENT ]]; then
+			EDIT_FAILED=1
+			EDIT_ERROR=$body
+			printf 'n\n' >&"$in"
+		else
+			printf 'q\n' >&"$in"
+			die "unexpected prompt from git ${PATCH_CMD[*]}: $last"
+		fi
+	done
+	if [[ -z $buf ]]; then
+		chunk=${chunk# }
+	fi
+	buf+=$chunk
+	exec {in}>&- {out}<&-
+	REST=${buf%$'\n'}
+	if ! wait "$pid"; then
+		# stash push -p exits 1 when no hunk was selected; that is a dry run here.
+		if [[ $FIELD == stash && $YES == 0 && $REST == *'No changes selected'* ]]; then
+			REST=''
+		else
+			die "git ${PATCH_CMD[*]} failed: $REST"
+		fi
+	fi
+}
+
+# --- callbacks for drive ---------------------------------------------------------
+# Each gets <path> <k> <n> <kind> <hunk text> <keys> and sets ANSWER.
+#
+# Hunk references, keyed "path:k": named on the command line (WANT), offered
+# by git in apply's dry run (SEEN), answered y in apply's real run (TOOK).
+declare -gA WANT=() SEEN=() TOOK=()
+
+# list: print the hunk; change nothing.
+list_hunk() {
+	printf '=== %s:%s/%s (%s)\n%s' "$1" "$2" "$3" "$4" "$5"
+	ANSWER=n
+}
+
+# apply's dry run: note the hunk; change nothing.
+seen_hunk() {
+	SEEN[$1:$2]=1
+	ANSWER=n
+}
+
+# apply's real run: take the wanted hunks.
+take_hunk() {
+	if [[ -n ${WANT[$1:$2]+set} ]]; then
+		ANSWER=y
+		TOOK[$1:$2]=1
+		printf '%s %s:%s/%s (%s)\n' "$FIELD" "$1" "$2" "$3" "$4"
+	else
+		ANSWER=n
+	fi
+}
+
+# edit's run: the hunk EDIT_REF.
+#   EDIT_SENT    set once "e" was answered
+#   EDIT_NO_E    the hunk's kind, when git offers no edit for it
+#   EDIT_FAILED  set when git said the edited hunk does not apply
+#   EDIT_ERROR   what git printed before saying so
+EDIT_REF='' EDIT_SENT='' EDIT_NO_E='' EDIT_FAILED='' EDIT_ERROR=''
+
+# n before the hunk, e at it, q at the first prompt after the edit: that is
+# the next hunk when git took the edit, or the same one again when it did not.
+edit_hunk() {
+	if [[ -n $EDIT_SENT ]]; then
+		ANSWER=q
+	elif [[ $1:$2 == "$EDIT_REF" ]]; then
+		if [[ ,$6, == *,e,* ]]; then
+			ANSWER=e
+			EDIT_SENT=1
+			printf 'edit %s:%s/%s (%s)\n' "$1" "$2" "$3" "$4"
+		else
+			EDIT_NO_E=$4
+			ANSWER=q
+		fi
+	else
+		ANSWER=n
+	fi
+}
+
+# --- commands ----------------------------------------------------------------------
+
+cmd_list() {
+	local tok
+	tok=$(token "${SPEC[@]}")
+	drive list_hunk "${SPEC[@]}"
+	if ((PROMPTS == 0)); then
+		printf '%s\n' "${REST:-No changes.}"
+	elif [[ -n $REST ]]; then
+		printf '%s\n' "$REST"
+	fi
+	printf 'token %s\n' "$tok"
+}
+
+# cmd_apply <token>: WANT and SPEC are already set.
+cmd_apply() {
+	[[ $(token "${SPEC[@]}") == "$1" ]] ||
+		die "token mismatch: HEAD, the index or the work tree changed since 'list', or the field, directory or pathspec differs; run list again"
+	apply_check_refs
+	apply_check_paths
+	snapshot
+	local before_index=$SNAP_INDEX before_wt=$SNAP_WT before_stash=$SNAP_STASH
+	drive take_hunk "${SPEC[@]}"
+	snapshot
+	apply_verify "$before_index" "$before_wt" "$before_stash"
+}
+
+# hunk_from_input: prints the hunk in the text on stdin. It runs from its "@@"
+# line to the last line that can belong to a hunk (" ", "+", "-", "\", or
+# empty for an emptied context line). So list's "===" line and the file's diff
+# header before it, and list's "token" line or the next hunk's "===" line
+# after it, are dropped, and list's output for a file with one hunk can be
+# piped in as it is.
+hunk_from_input() {
+	awk '/^@@ /{f = 1} f && !/^([ +\\-]|@@ |$)/{exit} f'
+}
+
+# cmd_edit <token> <path:k> <file|->: SPEC is already set.
+# Stages hunk path:k as given in the file (or stdin) in place of git's version.
+cmd_edit() {
+	local tok=$1 ref=$2 src=$3 hunk
+	if [[ $src == - ]]; then
+		hunk=$(cat)
+	else
+		[[ -r $src ]] || die "cannot read $src"
+		hunk=$(<"$src")
+	fi
+	hunk=$(hunk_from_input <<<"$hunk")
+	[[ -n $hunk ]] || die "no hunk in $src: it must contain the hunk's @@ line"
+
+	[[ $(token "${SPEC[@]}") == "$tok" ]] ||
+		die "token mismatch: HEAD, the index or the work tree changed since 'list', or the field, directory or pathspec differs; run list again"
+	WANT[$ref]=1
+	apply_check_refs
+	apply_check_paths
+
+	# git runs the editor as `$GIT_EDITOR <its edit file>`; ours copies the
+	# given hunk over that file. HUNKS_EDIT_FILE is global so that the exit
+	# trap still sees it.
+	export HUNKS_EDIT_FILE GIT_EDITOR
+	HUNKS_EDIT_FILE=$(mktemp "$(git rev-parse --absolute-git-dir)/hunks-edit.XXXXXX")
+	trap 'rm -f -- "$HUNKS_EDIT_FILE"' EXIT
+	printf '%s\n' "$hunk" >"$HUNKS_EDIT_FILE"
+	# shellcheck disable=SC2016 # expanded by the shell git starts
+	GIT_EDITOR='cp -- "$HUNKS_EDIT_FILE"'
+
+	snapshot
+	local before_index=$SNAP_INDEX before_wt=$SNAP_WT before_stash=$SNAP_STASH
+	EDIT_REF=$ref
+	drive edit_hunk "${SPEC[@]}"
+	snapshot
+
+	if [[ -n $EDIT_NO_E ]]; then
+		[[ $SNAP_INDEX == "$before_index" ]] || die "CHECK FAILED: the index changed"
+		die "git offers no edit for $ref (a $EDIT_NO_E); nothing was staged"
+	fi
+	[[ -n $EDIT_SENT ]] || die "CHECK FAILED: git never offered $ref"
+	if [[ -n $EDIT_FAILED ]]; then
+		[[ $SNAP_INDEX == "$before_index" ]] || die "CHECK FAILED: the index changed"
+		die "the edited hunk does not apply to $ref; nothing was staged. git said:"$'\n'"$EDIT_ERROR"
+	fi
+	TOOK[$ref]=1
+	apply_verify "$before_index" "$before_wt" "$before_stash"
+}
+
+# apply_check_refs: a dry run; dies, having changed nothing, unless git offers
+# every wanted hunk.
+apply_check_refs() {
+	local ref
+	drive seen_hunk "${SPEC[@]}"
+	for ref in "${!WANT[@]}"; do
+		[[ -n ${SEEN[$ref]+set} ]] || die "no hunk $ref; nothing was changed"
+	done
+}
+
+# apply_check_paths: sets CHECK_PATHS, the raw paths whose worktree state is
+# compared: the tracked paths plus those whose deletion is staged, which only
+# HEAD still has. It is fixed before the run because staging a deletion or
+# unstaging an addition moves a path in or out of the index without touching
+# the worktree.
+apply_check_paths() {
+	local p
+	CHECK_PATHS=()
+	while IFS= read -r -d '' p; do
+		CHECK_PATHS+=("$p")
+	done < <({
+		"${GIT[@]}" ls-files -z --full-name -- "${SPEC[@]}"
+		"${GIT[@]}" diff --cached --name-only -z --no-renames -- "${SPEC[@]}"
+	} | sort -zu)
+}
+
+# snapshot: sets SNAP_INDEX, SNAP_WT and SNAP_STASH to the current state.
+snapshot() {
+	SNAP_INDEX=$(index_lines "${SPEC[@]}")
+	SNAP_WT=$(worktree_of "${CHECK_PATHS[@]}")
+	SNAP_STASH=$(stash_ref)
+}
+
+# apply_verify <index> <worktree> <stash>, the state before the run, compared
+# with the SNAP_* state after it: every wanted hunk was taken; for stage and
+# unstage only the named files' index entries changed and the worktree did
+# not; for stash only the named files changed in the worktree, the index did
+# not, and there is a new stash entry.
+apply_verify() {
+	local before_index=$1 before_wt=$2 before_stash=$3
+	local after_index=$SNAP_INDEX after_wt=$SNAP_WT after_stash=$SNAP_STASH
+	local ref expected changed where review
+	for ref in "${!WANT[@]}"; do
+		[[ -n ${TOOK[$ref]+set} ]] || die "CHECK FAILED: git never offered $ref"
+	done
+	expected=$(for ref in "${!WANT[@]}"; do printf '%s\n' "${ref%:*}"; done | sort -u)
+	if [[ $FIELD == stash ]]; then
+		[[ $after_index == "$before_index" ]] || die "CHECK FAILED: the index changed"
+		[[ $after_stash != "$before_stash" ]] || die "CHECK FAILED: no new stash entry"
+		changed=$(changed_paths "$before_wt" "$after_wt")
+		where=worktree
+		review='git stash show -p'
+	else
+		[[ $after_wt == "$before_wt" ]] || die "CHECK FAILED: the work tree changed"
+		changed=$(changed_paths "$before_index" "$after_index")
+		where=index
+		review='git diff --cached'
+	fi
+	[[ $changed == "$expected" ]] ||
+		die "CHECK FAILED: $where changed for: ${changed//$'\n'/, }; expected: ${expected//$'\n'/, }"
+	printf 'done; review with: %s\n' "$review"
+}
+
+# --- main ------------------------------------------------------------------------
+
+# set_field <stage|unstage|stash>: sets FIELD, PATCH_CMD and VERB.
+set_field() {
+	FIELD=$1
+	case $FIELD in
+	stage) PATCH_CMD=(add -p) VERB=Stage ;;
+	unstage) PATCH_CMD=(reset -p) VERB=Unstage ;;
+	stash) PATCH_CMD=(stash push -p) VERB=Stash ;;
+	*) die "unknown field: $FIELD" ;;
+	esac
+}
+
+# set_repo: sets TOP and PREFIX for the current directory.
+set_repo() {
+	TOP=$(git rev-parse --show-toplevel)
+	PREFIX=$(git rev-parse --show-prefix)
+}
+
+main() {
+	set -euo pipefail
+	local sub tok ref src
+
+	case ${1-} in
+	-h | --help | help)
+		help_text
+		return 0
+		;;
+	esac
+
+	set_repo
+	set_field stage
+	case ${1-} in
+	--stage | --unstage | --stash)
+		set_field "${1#--}"
+		shift
+		;;
+	esac
+
+	(($#)) || usage
+	sub=$1
+	shift
+	case $sub in
+	-h | --help | help)
+		help_text
+		;;
+	list)
+		if [[ ${1-} == -- ]]; then
+			shift
+		fi
+		SPEC=("$@")
+		cmd_list
+		;;
+	apply)
+		(($# >= 2)) || usage
+		tok=$1
+		shift
+		while (($#)) && [[ $1 != -- ]]; do
+			[[ $1 =~ ^.+:[0-9]+$ ]] || die "not a path:k reference: $1"
+			canonical_ref "$1"
+			WANT[$QUOTED]=1
+			shift
+		done
+		((${#WANT[@]})) || die "no hunks given"
+		if (($#)); then
+			shift
+		fi
+		SPEC=("$@")
+		cmd_apply "$tok"
+		;;
+	edit)
+		[[ $FIELD == stage ]] || die "edit works with --stage only"
+		(($# >= 3)) || usage
+		tok=$1 ref=$2 src=$3
+		shift 3
+		[[ $ref =~ ^.+:[0-9]+$ ]] || die "not a path:k reference: $ref"
+		canonical_ref "$ref"
+		ref=$QUOTED
+		if (($#)); then
+			[[ $1 == -- ]] || usage
+			shift
+		fi
+		SPEC=("$@")
+		cmd_edit "$tok" "$ref" "$src"
+		;;
+	*)
+		usage
+		;;
+	esac
+}
+
+# Run when executed; tests source the file for its functions.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+	main "$@"
+fi

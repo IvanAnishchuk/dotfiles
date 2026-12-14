@@ -32,5 +32,9 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # uv
 export PATH="$HOME/.local/bin:$PATH"
 
+# Man pages of my own tools (git hunks --help). Gentoo sets MANPATH, and then
+# man-db stops deriving man directories from PATH, so add this one here.
+export MANPATH="$HOME/.local/share/man${MANPATH:+:$MANPATH}"
+
 # Android Studio: user JVM options kept outside the versioned config directory.
 export STUDIO_VM_OPTIONS="$HOME/.config/android-studio/studio64.vmoptions"

@@ -23,7 +23,9 @@ rcup
 
 - **Top-level files** (`bashrc`, `aliases`, `profile`, `inputrc`, `tmux.conf`, …) become `~/.bashrc`, `~/.aliases`, etc. via rcm. Don't add a leading dot.
 - **`config/`** maps to `~/.config/` (e.g. `config/nvim/init.vim` → `~/.config/nvim/init.vim`). Prefer putting new XDG-style config here rather than at the top level.
-- **`bin/`** becomes `~/.bin`, which `bashrc` prepends to `PATH`. New personal scripts go here.
+- **`bin/`** becomes `~/.bin`, which `bashrc` prepends to `PATH`. New personal scripts go here. A script named `git-<name>` runs as `git <name>`, as `bin/git-hunks` does (stage, unstage or stash single hunks by number, driving git's own patch mode; `git hunks -h`).
+- **`local/`** maps to `~/.local/`. It holds man pages (`local/share/man/man1/git-hunks.1`, shown by `git hunks --help`); `profile` puts `~/.local/share/man` first on `MANPATH`, because Gentoo sets `MANPATH` and man-db then stops deriving man directories from `PATH`.
+- **`tests/`** holds bats tests for the scripts in `bin/` and is excluded in `rcrc`. Run them with `bats ~/dotfiles/tests` (needs `dev-util/bats`, `bats-support`, `bats-assert`). Each test runs in a fresh repository with git's global and system config switched off; `tests/fake-git/git` stands in for git's patch mode to reach failure branches. `bin/git-hunks` runs `main` only when executed, so the unit tests can source it.
 - **`host-<name>/`** are rcm tag directories for host-specific files (e.g. `host-yoga/bashrc.host` gets sourced by `bashrc` via `~/.bashrc.host`). Tags are enabled per host via rcm; don't put machine-specific state anywhere else.
 - **`hooks/`** contains rcm lifecycle hooks (`post-up` is the important one).
 - **`themes/`** is a bundle of XFCE themes, not code — leave alone unless explicitly asked.

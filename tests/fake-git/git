@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# A stand-in for git in the tests of git-hunks. Everything goes to the real git
+# ($REAL_GIT) except git's patch mode (add -p, reset -p, stash push -p), which
+# does what FAKE_GIT says. It counts its patch-mode runs in $FAKE_GIT_COUNT, so
+# a test can fail only the second run: apply and edit do a dry run first.
+#
+#   silent       print output without a prompt, then wait for an answer
+#   odd-prompt   print a hunk and a prompt git hunks does not know
+#   also-stage   on the second run, run the real git, then stage b.txt too
+#   skip-second  on the second run, offer no hunks at all
+#   fail         fail with an error message
+set -u
+
+args=("$@")
+i=0
+while [[ ${args[i]-} == -c ]]; do
+	i=$((i + 2))
+done
+case "${args[i]-} ${args[i + 1]-}" in
+'add -p' | 'reset -p' | 'stash push') ;;
+*) exec "$REAL_GIT" "$@" ;;
+esac
+
+n=$(($(cat "$FAKE_GIT_COUNT" 2>/dev/null || echo 0) + 1))
+echo "$n" >"$FAKE_GIT_COUNT"
+
+case $FAKE_GIT in
+silent)
+	printf 'diff --git a/a.txt b/a.txt\nsome output, no prompt'
+	read -r -t 20 _
+	;;
+odd-prompt)
+	printf 'diff --git a/a.txt b/a.txt\n@@ -1 +1 @@\n-a\n+b\n(1/1) Frobnicate this hunk [y,n]? '
+	read -r -t 20 _
+	;;
+also-stage)
+	"$REAL_GIT" "$@"
+	rc=$?
+	if ((n >= 2)); then
+		"$REAL_GIT" add b.txt
+	fi
+	exit "$rc"
+	;;
+skip-second)
+	if ((n >= 2)); then
+		echo 'No changes.'
+		exit 0
+	fi
+	exec "$REAL_GIT" "$@"
+	;;
+fail)
+	echo 'fatal: simulated failure' >&2
+	exit 128
+	;;
+*)
+	echo "fake git: unknown FAKE_GIT=$FAKE_GIT" >&2
+	exit 99
+	;;
+esac
