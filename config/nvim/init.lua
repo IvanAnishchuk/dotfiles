@@ -1221,6 +1221,24 @@ vim.keymap.set('n', '<Leader>i', function()
   vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled())
 end, { desc = 'Toggle inlay hints' })
 
+-- Mouse selection to PRIMARY (*): neovim lacks Vim's clipboard=autoselect,
+-- so copy the visual selection on button release without leaving Visual mode
+-- or clobbering the unnamed register.
+local function copy_visual_to_primary()
+  local mode = vim.fn.mode()
+  if mode == 'v' or mode == 'V' or mode == '\22' then
+    local lines = vim.fn.getregion(vim.fn.getpos('v'), vim.fn.getpos('.'), { type = mode })
+    vim.fn.setreg('*', lines, mode)
+  end
+end
+
+for _, key in ipairs({ '<LeftRelease>', '<2-LeftRelease>', '<3-LeftRelease>', '<4-LeftRelease>' }) do
+  vim.keymap.set('x', key, function()
+    vim.schedule(copy_visual_to_primary)
+    return key
+  end, { expr = true, desc = 'Copy mouse selection to primary selection' })
+end
+
 -- Use LspAttach autocommand to only map the following keys
 -- after the language server attaches to the current buffer
 vim.api.nvim_create_autocmd('LspAttach', {
