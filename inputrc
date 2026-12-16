@@ -1,21 +1,50 @@
-# Use vi-mode
+# Use vi-mode with cursor-shape feedback (steady bar in insert, block in normal)
 set editing-mode vi
 set show-mode-in-prompt on
+set vi-ins-mode-string \1\e[6 q\2
+set vi-cmd-mode-string \1\e[2 q\2
 
-# Show all completions as soon as I press tab, even if there's more than one
+# Snappy Esc in vi-mode (default is 500ms)
+set keyseq-timeout 50
+
+# Show all completions on first Tab, complete common prefix before cycling
 set show-all-if-ambiguous on
-# Ignore case
-set completion-ignore-case on
-# on menu-complete, first display the common prefix, then cycle through the
-# options when hitting TAB
-#menu-complete-display-prefix on
+set show-all-if-unmodified on
+set menu-complete-display-prefix on
 
-# Should work for any mode
-# Fix word forward/backward with control-right/control-left
+# Case-insensitive completion, treating '-' and '_' as equivalent
+set completion-ignore-case on
+set completion-map-case on
+
+# Don't duplicate text after the cursor when completing mid-word
+set skip-completed-text on
+
+# Color completions by LS_COLORS and highlight the matched prefix
+set colored-stats on
+set colored-completion-prefix on
+
+# Show file-type indicators (/, *, @) and trailing slash on symlinked dirs
+set visible-stats on
+set mark-symlinked-directories on
+
+# Don't mutate history entries in place when browsing and editing
+set revert-all-at-newline on
+
+# Case-insensitive incremental history search (Readline 8.3+)
+set search-ignore-case on
+
+# Briefly highlight matching parentheses/brackets
+set blink-matching-paren on
+
+# Ctrl+Left / Ctrl+Right word movement
 "\e[1;5D": backward-word
 "\e[1;5C": forward-word
 
-# Same thing but doesn't work in my terminals
+# Home / End (xterm/Ghostty normal + application cursor mode, plus legacy vt)
+"\e[H": beginning-of-line
+"\e[F": end-of-line
+"\eOH": beginning-of-line
+"\eOF": end-of-line
 "\e[1~": beginning-of-line
 "\e[4~": end-of-line
 
@@ -27,39 +56,33 @@ $if mode=vi
     "j": history-search-forward
     "?": reverse-search-history
     "/": forward-search-history
-    # Insert the arguments from the last command
-    "p": "i !!*\r"
-    # History with up/down
     "\e[A": history-search-backward
     "\e[B": history-search-forward
+    "\eOA": history-search-backward
+    "\eOB": history-search-forward
 
     set keymap vi-insert
     "\C-l": clear-screen
     "\C-w": backward-kill-word
     "\C-a": beginning-of-line
     "\C-e": end-of-line
-    # Pressing tab will list all completions & select the first one. Pressing it 
-    # again will cycle through available completions.
+    # Alt-. inserts the last argument of the previous command (repeat to cycle)
+    "\e.": yank-last-arg
+    # Open current command line in $VISUAL / $EDITOR without leaving insert mode
+    "\C-x\C-e": edit-and-execute-command
+    # Tab completes common prefix and cycles forward; Shift-Tab cycles backward
     TAB: menu-complete
-    # Shift-TAB cycles completions backward
     "\e[Z": menu-complete-backward
-
-    # up/down should also apply to insert mode
+    # Up/Down prefix-search history in insert mode too
     "\e[A": history-search-backward
     "\e[B": history-search-forward
-
-    # Needed because binding 'p' in command mode above wipes its insert mode
-    # function, too. This fixes that, and will insert 'p' when you type 'p'.
-    "p": self-insert
+    "\eOA": history-search-backward
+    "\eOB": history-search-forward
 $endif
 
 $if Bash
     Space: magic-space
 $endif
 
-$if Python
-$endif
-
-# IPython needs this to appear at the bottom of the
-# # file for clear-screen to work
+# IPython needs this to appear at the bottom of the file for clear-screen to work
 set keymap vi

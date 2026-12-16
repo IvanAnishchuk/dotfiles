@@ -1,5 +1,5 @@
 # Vim
-alias vim='vim -p'
+alias vim='nvim -p'
 
 # Unix
 alias tlf="tail -f"
@@ -13,30 +13,18 @@ alias ll='ls -alF'
 alias la='ls -A'
 alias lh='ls -Alh'
 
-alias e="$EDITOR"
-alias v="$VISUAL"
-
-# Include custom aliases
-[[ -f ~/.aliases.local ]] && source ~/.aliases.local
-
-# node stuff
-alias npm-exec='PATH=$(npm bin):$PATH'
-# Shorter but less explanatory version
-alias n='PATH=$(npm bin):$PATH'
-# python stuff
-alias ]='pipenv run'
-alias p='pipenv'
-alias m='pipenv run manage.py'
-alias s='pipenv run manage.py shell_plus'
-alias run='pipenv run manage.py runserver'
+alias e='"$EDITOR"'
+alias v='"$VISUAL"'
 
 # Net stuff
 alias ipfy="curl -s https://api.ipify.org"
 alias myip="dig +short myip.opendns.com @resolver1.opendns.com"
 alias whois="whois -H"
-alias whereis="bash -c 'whois -H $@ | grep --color=never ^country:\\\|address:' --"
-alias whereisme='whois -H `ipfy` | grep --color=never ^country:\\\|address:'
-alias whoisme='whois -H `ipfy`'
+whereis() {
+	whois -H "$@" | grep --color=never '^country:\|address:'
+}
+alias whereisme='whois -H "$(ipfy)" | grep --color=never "^country:\|address:"'
+alias whoisme='whois -H "$(ipfy)"'
 
 # mplayer (downmixing 5.1 sound stream)
 # TODO: does mpv support this or need this?
@@ -46,4 +34,7 @@ alias mplayer6='mplayer -af pan=2:1:.39:.6:.6:.39:.17:-.17:-.17:.17:.32:.32:.33:
 alias ssh='LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 ssh'
 
 # Include custom aliases
-[[ -f ~/.aliases.local ]] && source ~/.aliases.local
+if [[ -r ~/.aliases.local ]]; then
+	# shellcheck source=/dev/null
+	source ~/.aliases.local
+fi
