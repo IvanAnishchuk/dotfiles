@@ -229,6 +229,12 @@ command_args="--do-not-daemonize --config ${HOME}/.config/deluge"
 
 ### `config/rc/init.d/dbus-activation-env` (GNOME keyring Secret Service)
 
+> **Superseded 2026-12-15; the service is removed.** The scrubbed environment came
+> from running the session bus from openrc-user, in its own elogind session.
+> GDM now starts the bus inside the login, where it inherits the login
+> environment, and `config/rc/init.d/dbus` only waits for it. See the
+> "OpenRC user services" section of `CLAUDE.md`.
+
 **Symptom:** the GNOME login keyring reprompts for its password 2–3× per login,
 leaving a trail of stale `~/.cache/keyring-*` dirs. Not gpg-agent, not a password
 mismatch (PAM is correct — `gdm-password` carries all three `pam_gnome_keyring`
@@ -280,6 +286,7 @@ done
 
 # dbus-activation-env belongs in the gnome-session runlevel (must run before
 # gnome-shell/gsd), not default; it takes effect at the next login.
+# (Superseded 2026-12-15: the service is removed; see CLAUDE.md.)
 rc-update --user add dbus-activation-env gnome-session
 ```
 

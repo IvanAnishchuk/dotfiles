@@ -59,6 +59,26 @@ Tree-sitter parsers beyond the bundled ones are built by nvim-treesitter from th
 
 `gradle/gradle.properties` (`~/.gradle/gradle.properties`; `~/.gradle` itself is a symlink to the data disk) overrides project values key by key for every Gradle project. `org.gradle.jvmargs` is deliberately not set there: a global value would replace a project's whole flag list (teku's `--add-exports`). No global configuration cache either.
 
+## OpenRC user services (`config/rc/`)
+
+`config/rc/init.d/` becomes `~/.config/rc/init.d/`: OpenRC user services (OpenRC 0.64 user mode; the system service `user.<name>` runs `openrc-user` for the login and starts them). A script here with the same name as one in `/etc/user/init.d/` replaces the packaged one. Each override's header says what is wrong with the packaged script; keep that comment when editing.
+
+- Own services: `gpg-agent`, `mpd`, `deluge` (design notes in `docs/superpowers/specs/2026-07-14-openrc-user-services-design.md`).
+- Overrides of gnome-session-openrc 50.0: `gnome-shell` (the packaged `start_pre` imports the session leader's `PATH` and loses OpenRC's helpers), `gnome-settings-daemon` (no `start()`), `gnome-session-init` (a one-shot run under supervise-daemon), `gsd-xsettings-xwayland` with `bin/gsd-xsettings-xwayland` (XSETTINGS for XWayland clients). Log in to plain "GNOME": the package ships no `gnome-session.gnome-classic`, and "GNOME Classic" crashes the login.
+- `dbus` overrides the sys-apps/dbus user service and starts no daemon. The session bus comes from GDM: `gdm-wayland-session` starts one inside the login when `DBUS_SESSION_BUS_ADDRESS` is unset, and `/etc/dbus-1/session.d/runtime-listen.conf` (`<listen>unix:runtime=yes</listen>`, root-owned, outside this repo) makes it listen on `$XDG_RUNTIME_DIR/bus` too. The override only waits for that bus, so pipewire, wireplumber, xdg-desktop-portal and gnome-session still get their `dbus` dependency. Never put `dbus` in the user `boot` or `default` runlevel: `openrc-user` has its own elogind session (class `background`, no seat), a bus started there makes every D-Bus-activated program (terminals, portals, the keyring's secrets daemon) a member of that session instead of the login, and its early socket makes `pam_elogind` export the address so GDM skips its own bus. That was the setup until 2026-12-15; `dbus-activation-env` patched its environment and is gone.
+
+Runlevel membership lives in `~/.config/rc/runlevels/`, which is not in this repo: change it with `rc-update --user` only, never through rcm. The layout on this machine:
+
+```
+rc-update --user add deluge default
+for s in gnome-session.gnome gpg-agent gsd-xsettings-xwayland mpd pipewire pipewire-pulse wireplumber; do
+	rc-update --user add "$s" gnome-session
+done
+rc-update --user -s add default gnome-session   # gnome-session stacks default
+```
+
+Checking a login: `rc-status --user --all` (nothing failed), `loginctl list-sessions` (the GDM login has a seat, openrc-user's session has none), and `/proc/<pid>/cgroup`, whose `0::/<N>` is the elogind session a process belongs to: gnome-shell, the session `dbus-daemon` (a child of `gdm-wayland-session`) and anything started from the desktop should be in the login's. Service output goes through `logger` to metalog (`/var/log/everything`), which only root can read.
+
 ## Git template
 
 `config/git/config` sets `init.templatedir = ~/.config/git_template`, so every `git init` / `git clone` installs the hooks in `config/git_template/hooks/`. They exist mainly to auto-regenerate **ctags** in the background on checkout/commit/merge/rewrite, and to source a `~/.git_template.local/hooks/<name>` override if present. Don't put project-specific logic in them.

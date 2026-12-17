@@ -1,0 +1,45 @@
+#!/sbin/openrc-run
+# Override of /etc/user/init.d/dbus (sys-apps/dbus). It starts no daemon.
+#
+# The session bus belongs inside the graphical login. gdm-wayland-session starts
+# one there whenever DBUS_SESSION_BUS_ADDRESS is unset, and
+# /etc/dbus-1/session.d/runtime-listen.conf makes that bus also listen on
+# $XDG_RUNTIME_DIR/bus, the address every user service here uses.
+#
+# The packaged service ran dbus-daemon from openrc-user instead. openrc-user's
+# PAM session is a separate elogind session (class background, no seat), so
+# every program the bus activated on demand (terminals, portals, the keyring's
+# secrets daemon) was born in that session rather than in the login. Its socket
+# also existed before the login started, so pam_elogind exported the address and
+# GDM skipped its own bus.
+#
+# This service only provides "dbus" to the packaged services that need it
+# (pipewire, wireplumber, xdg-desktop-portal, gnome-session, ...): it waits for
+# GDM's bus to answer. Keep it out of the boot and default runlevels; the bus
+# exists only while a graphical login does.
+
+description="Wait for the login session's bus, started by GDM"
+
+_socket="${XDG_RUNTIME_DIR}/bus"
+
+start()
+{
+	ebegin "Waiting for the session bus at ${_socket}"
+	# The login leader starts this runlevel after GDM started the bus, so the
+	# socket is normally there at once; never wait more than 5 s.
+	_n=0
+	while ! [ -S "${_socket}" ] && [ "${_n}" -lt 50 ]; do
+		sleep 0.1
+		_n=$((_n + 1))
+	done
+	DBUS_SESSION_BUS_ADDRESS="unix:path=${_socket}" dbus-send --session \
+		--dest=org.freedesktop.DBus --type=method_call --print-reply \
+		/org/freedesktop/DBus org.freedesktop.DBus.GetId >/dev/null
+	eend $? "No session bus at ${_socket} (is /etc/dbus-1/session.d/runtime-listen.conf in place?)"
+}
+
+stop()
+{
+	# GDM owns the bus and ends it with the login.
+	return 0
+}
