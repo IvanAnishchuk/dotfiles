@@ -3,6 +3,7 @@
 	defaultBranch = main
 [push]
 	default = current
+	autoSetupRemote = true
 [color]
 	ui = auto
 	branch = auto
@@ -43,21 +44,40 @@
 	bdiff = "!f() { git diff "${1:-main}"...HEAD; }; f"
 
 [core]
-	editor = vim
+	editor = nvim
 	excludesfile = ~/.config/git/ignore
 	autocrlf = input
+[diff]
+	algorithm = histogram
+	colorMoved = plain
+	mnemonicPrefix = true
+	renames = true
 [merge]
 	ff = only
+	conflictStyle = zdiff3
 	tool = meld
 [commit]
 	template = ~/.config/git/message
+	verbose = true
 	gpgsign = true
 [fetch]
 	prune = true
 [rebase]
 	autosquash = true
+	autoStash = true
+	updateRefs = true
+[rerere]
+	enabled = true
+	autoupdate = true
+[branch]
+	sort = -committerdate
 [tag]
-	forcesignannotated = True
+	sort = version:refname
+	forcesignannotated = true
+[column]
+	ui = auto
+[help]
+	autocorrect = prompt
 
 # TODO: find a cleaner, more universal approach for blame.ignoreRevsFile —
 # setting it globally breaks `git blame` on repos that don't have a
