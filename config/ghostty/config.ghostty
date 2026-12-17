@@ -24,6 +24,9 @@ cursor-style-blink = false
 
 mouse-hide-while-typing = true
 
+# Scrollback buffer in bytes per surface (default is 10 MB; lazily allocated).
+scrollback-limit = 50000000
+
 # Over ssh, send TERM=xterm-256color, for hosts without Ghostty's terminfo.
 # no-cursor keeps the block cursor at the prompt (the default makes it a bar
 # there). The other features keep their defaults.
