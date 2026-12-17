@@ -1,0 +1,6 @@
+# User-level ripgrep defaults (loaded via RIPGREP_CONFIG_PATH in bashrc)
+--smart-case
+--hidden
+--glob=!.git/*
+--max-columns=150
+--max-columns-preview

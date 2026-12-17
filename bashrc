@@ -16,9 +16,28 @@ fi
 # Enable vi mode -- the only thing bash is good at
 set -o vi
 
-# Editor
+# Editor & pagers
 export EDITOR=nvim
 export VISUAL=nvim
+export LESS='-R -M -i -F --incsearch --mouse --wheel-lines=3 --shift 5 -j .3'
+export LESSHISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/lesshst"
+if command -v nvim >/dev/null; then
+	export MANPAGER='nvim +Man!'
+fi
+export PSQL_PAGER='less -iMFXSx4R'
+
+# Keep CLI history files out of $HOME
+export PYTHON_HISTORY="${XDG_STATE_HOME:-$HOME/.local/state}/python_history"
+export SQLITE_HISTORY="${XDG_STATE_HOME:-$HOME/.local/state}/sqlite_history"
+
+# glab: keep config.yml local (it holds hosts/tokens/timestamps), silence nags here
+export GLAB_CHECK_UPDATE=false
+export GLAB_SEND_TELEMETRY=0
+
+# ripgrep user defaults
+if [[ -r "${HOME}/.config/ripgrep/config" ]]; then
+	export RIPGREP_CONFIG_PATH="${HOME}/.config/ripgrep/config"
+fi
 
 # gpg askpass requires this
 if GPG_TTY=$(tty 2>/dev/null); then
@@ -44,9 +63,10 @@ if [[ ${TERM:-dumb} != dumb && ${PS0-} != *'\e[2 q'* ]]; then
 fi
 
 # History
-HISTSIZE=50000
+HISTSIZE=100000
 HISTFILESIZE=100000
 HISTCONTROL=ignoreboth:erasedups
+HISTIGNORE='ls:ll:la:lh:pwd:bg:fg:exit:clear:history'
 HISTTIMEFORMAT='%F %T '
 shopt -s histappend cmdhist lithist histverify
 
@@ -131,6 +151,15 @@ if command -v fzf >/dev/null; then
 	if command -v rg >/dev/null; then
 		export FZF_DEFAULT_COMMAND='rg --files --hidden --glob "!.git"'
 		export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+	fi
+	# Keep ANSI colors so fzf follows Ghostty's TokyoNight Day/Moon auto-switch
+	export FZF_DEFAULT_OPTS='--height=40% --layout=reverse --border=rounded --info=inline-right --cycle --bind=ctrl-/:toggle-preview'
+	export FZF_CTRL_T_OPTS="--preview 'if [ -d {} ]; then tree -C -L 2 {} 2>/dev/null || ls -la {}; else head -n 100 {}; fi' --preview-window=right:50%:wrap"
+	export FZF_ALT_C_OPTS="--preview 'tree -C -L 2 {} 2>/dev/null || ls -la {}' --preview-window=right:50%"
+	if command -v wl-copy >/dev/null; then
+		export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window=up:3:hidden:wrap --bind 'ctrl-y:execute-silent(printf %s {2..} | wl-copy)+abort' --header 'Ctrl-/: preview · Ctrl-Y: copy'"
+	else
+		export FZF_CTRL_R_OPTS="--preview 'echo {}' --preview-window=up:3:hidden:wrap --header 'Ctrl-/: preview'"
 	fi
 	if fzf --bash >/dev/null 2>&1; then
 		eval "$(fzf --bash)"

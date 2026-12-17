@@ -419,7 +419,7 @@ local function emmylua_library(root)
   local wanted
   if root and vim.fn.executable('rg') == 1 then
     local found = vim.system({
-      'rg', '--no-filename', '--no-line-number', '--only-matching', '--glob', '*.lua',
+      'rg', '--no-config', '--no-filename', '--no-line-number', '--only-matching', '--glob', '*.lua',
       [[require\W{0,4}['"][A-Za-z0-9_-]+]], root,
     }, { text = true }):wait(3000)
     if found.code == 0 or found.code == 1 then

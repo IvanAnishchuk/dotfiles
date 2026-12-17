@@ -1,5 +1,6 @@
 #!/bin/bash
 
+mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}"
 touch "$HOME"/.psqlrc.local
 
 # Neovim plugins are managed by the built-in vim.pack (see init.lua). A

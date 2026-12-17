@@ -1,0 +1,16 @@
+# Machine-private hosts and overrides live outside this repo (e.g. via
+# ~/dotfiles-local as ssh/config.local or ssh/config.d/*.conf).
+# Included first because OpenSSH applies first-match-wins.
+Include config.local
+Include config.d/*.conf
+
+Host *
+    # Keep idle connections alive across NAT/firewalls
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+    # Multiplex repeat connections to the same host over one socket
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%C
+    ControlPersist 10m
+    # Hash hostnames in ~/.ssh/known_hosts
+    HashKnownHosts yes

@@ -1,16 +1,20 @@
-#!/bin/sh
+#!/usr/bin/env bash
 #
-# Find and replace by a given list of files.
+# Find and replace across matching files using ripgrep + sed.
 #
-# replace foo bar **/*.rb
+# Usage: replace <pattern> <replacement> [paths...]
+
+set -euo pipefail
+
+if (( $# < 2 )); then
+	echo "Usage: replace <pattern> <replacement> [paths...]" >&2
+	exit 2
+fi
 
 find_this="$1"
-shift
-replace_with="$1"
-shift
+replace_with="$2"
+shift 2
 
-items=$(ag -l --nocolor "$find_this" "$@")
-temp="${TMPDIR:-/tmp}/replace_temp_file.$$"
-for item in $items; do
-  sed "s/$find_this/$replace_with/g" "$item" > "$temp" && mv "$temp" "$item"
-done
+while IFS= read -r -d '' item; do
+	sed -i -- "s/$find_this/$replace_with/g" "$item"
+done < <(rg -0 --files-with-matches --color=never -- "$find_this" "$@")
