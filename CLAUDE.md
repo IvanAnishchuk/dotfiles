@@ -40,6 +40,11 @@ Every major config file sources a `.local` sibling if present, so machine-privat
 - `~/.config/nvim/local.lua` (loaded last by `init.lua`)
 - `~/.config/git/config.local` (included via `[include]` in `config/git/config`)
 - `~/.git_template.local/hooks/*` (sourced by each hook in `config/git_template/hooks/`)
+- `~/.tmux.conf.local` (sourced last by `tmux.conf`)
+- `~/.psqlrc.local` (included last by `psqlrc`)
+- `~/.ssh/config.local` and `~/.ssh/config.d/*.conf` (included first by `ssh/config`, because OpenSSH uses first-match-wins)
+
+CLI shortcuts and defaults are summarized in `docs/cli-cheatsheet.md`; update it alongside `docs/nvim-cheatsheet.md` when adding or changing bindings.
 
 ## Neovim
 
