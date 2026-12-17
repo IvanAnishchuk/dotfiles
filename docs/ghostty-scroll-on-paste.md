@@ -4,8 +4,9 @@
 
 When scrolled up in a long log (for example `emerge -pv`, copying several
 package names into a new command), pasting resets the viewport to the bottom
-even with `scroll-to-bottom = no-keystroke,no-output` in
-`config/ghostty/config.ghostty`.
+even if `scroll-to-bottom = no-keystroke,no-output` is set. (Default
+`keystroke` scrolling on typing is still desirable, which makes a separate
+paste control the cleaner option.)
 
 ## Upstream state (`ghostty-org/ghostty`)
 
