@@ -1,0 +1,3 @@
+# Host configuration for g94: inherit base excludes/dirs and enable workstation tags.
+. "$HOME/dotfiles/rcrc"
+TAGS="desktop openrc gpg"
