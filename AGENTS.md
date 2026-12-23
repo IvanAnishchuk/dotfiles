@@ -15,7 +15,7 @@ env RCRC=$HOME/dotfiles/rcrc rcup
 rcup
 ```
 
-`rcrc` sets `DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"` (so `~/dotfiles-local` overrides anything here) and `EXCLUDES` repo-only entries (`README.md`, `LICENSE`, `AGENTS.md`, `docs`, `tests`). Editing an existing file in place does not require re-running `rcup`.
+`rcrc` sets `DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"` (so `~/dotfiles-local` overrides anything here) and `EXCLUDES` repo-only entries (`README.md`, `LICENSE`, `AGENTS.md`, `docs`, `archive`, `tests`). Editing an existing file in place does not require re-running `rcup`.
 
 `hooks/post-up` runs automatically after `rcup`: ensures `$XDG_STATE_HOME` exists, touches `~/.psqlrc.local`, starts `nvim --headless +qa` so `vim.pack` installs missing plugins at locked revisions, and refreshes `fc-cache` when available.
 
