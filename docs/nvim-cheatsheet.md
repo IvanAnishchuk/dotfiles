@@ -15,7 +15,7 @@ a second: a popup lists what can follow.
 | `<space>f` formatted via the language server | `<space>f` runs conform | Python: ruff fixes + format. Others: their formatter, or the language server |
 | manual formatting | `:w` | Python, Rust and Go are formatted on save |
 | `:PlugUpdate` | `:lua vim.pack.update()` | Upgrade plugins; `:write` accepts, `:quit` discards |
-| `,` did nothing as leader | `,` is the leader | `,ct` (rebuild ctags) works again |
+| `,` did nothing as leader | `,` is the leader | `,f`, `,g`, `,t*`, etc. |
 
 ## Find things (fzf-lua)
 

@@ -1284,10 +1284,8 @@ miniclue.setup({
     { mode = 'n', keys = '<Space>w', desc = '+workspace folders' },
     { mode = 'n', keys = '<Space>c', desc = '+code action' },
     { mode = 'n', keys = '<Space>r', desc = '+rename' },
-    { mode = 'n', keys = '<Leader>c', desc = '+ctags' },
     { mode = 'n', keys = '<Leader>t', desc = '+test' },
     { mode = 'n', keys = '<Space>d', desc = '+debug' },
-    { mode = 'n', keys = '<Leader>ct', desc = 'Rebuild ctags' },
   },
   window = { delay = 500 },
 })
