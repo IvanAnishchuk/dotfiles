@@ -544,6 +544,10 @@ vim.lsp.config('jsonls', {
         json_schema('eslintrc', '.eslintrc', '.eslintrc.json'),
         json_schema('prettierrc', '.prettierrc', '.prettierrc.json'),
         json_schema('deno', 'deno.json', 'deno.jsonc'),
+        {
+          fileMatch = { 'devcontainer.json', '.devcontainer.json' },
+          url = 'https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json',
+        },
       },
     },
   },
@@ -568,6 +572,8 @@ vim.lsp.enable('lemminx')  -- XML
 -- plain yaml; the server (and yamlls, which also attaches) wants to be told.
 vim.filetype.add({
   filename = {
+    ['devcontainer.json'] = 'jsonc',
+    ['.devcontainer.json'] = 'jsonc',
     ['compose.yaml'] = 'yaml.docker-compose',
     ['compose.yml'] = 'yaml.docker-compose',
     ['docker-compose.yaml'] = 'yaml.docker-compose',

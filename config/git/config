@@ -1,5 +1,4 @@
 [init]
-	templatedir = ~/.config/git_template
 	defaultBranch = main
 [push]
 	default = current

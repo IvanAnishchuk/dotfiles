@@ -106,10 +106,6 @@
       "rev": "d0eec75532054052517b493f70d9e804fb40a35c",
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
-    "satellite.nvim": {
-      "rev": "fc48d8b7644a9636922690287568ef998eacad93",
-      "src": "https://github.com/lewis6991/satellite.nvim"
-    },
     "switch.vim": {
       "rev": "70ad8c66c694c60e9d13342493f51d5b7dddc42d",
       "src": "https://github.com/AndrewRadev/switch.vim"
