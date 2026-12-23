@@ -1,2 +1,2 @@
-EXCLUDES="README.md LICENSE CLAUDE.md archive tests"
+EXCLUDES="README.md LICENSE AGENTS.md docs tests"
 DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"

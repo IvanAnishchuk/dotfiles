@@ -11,6 +11,9 @@ venv
 *.py[co]
 __pycache__
 
+# Local agent instructions and runtime state (never add AGENTS.md or CLAUDE.md here)
+CLAUDE.local.md
+.agents/rules/local.md
 **/.claude/settings.local.json
 
 # Which Python type checkers neovim starts in a project (config/nvim/init.lua)
