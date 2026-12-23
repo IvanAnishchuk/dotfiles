@@ -137,7 +137,6 @@ in `init.lua`, if it doesn't stick.
 |---|---|
 | (always on) | Statusline (lualine): mode, branch, changed lines, diagnostics, path, attached language servers, position |
 | (always on) | Sticky context: the enclosing function / class header stays pinned at the top; `:TSContext toggle` switches it |
-| (always on) | Scrollbar on the right edge (satellite) with marks for search hits, diagnostics and git hunks; `:SatelliteDisable` hides it |
 | `gs` | switch.vim: cycle the word under the cursor through related ones (`true` / `false`, `&&` / `\|\|`, Lean tactics) |
 | `-` | oil: open the current file's directory as a buffer |
 | `,m` | Toggle Markdown rendering (headings, tables, code blocks drawn in place) |
@@ -198,18 +197,14 @@ the completion menu lists the matching names with their symbols:
 | `<Tab>` / `<S-Tab>` | Roll through the listed symbols, like any completion |
 | `<C-e>` | Close the menu; `<Tab>` then converts to the best match |
 
-In files longer than the window, the scrollbar marks the part Lean is still
-checking.
-
 To stop lean.nvim taking `<Tab>` or Enter while an abbreviation is being
 typed: `abbreviations = { mappings = { ['<Tab>'] = false } }` in
 `vim.g.lean_config` (or `mappings = false` for neither).
 
-The menu, `\a`, `\l`, the two project commands, that option, the scrollbar
-marks and Tab-rolls-here come from my fork of lean.nvim
-(`~/src/IvanAnishchuk/lean.nvim`; its README lists what it adds, and
-`:help lean.blink`, `lean.loogle`, `lean.project`, `lean.satellite` cover the
-Lua side).
+The menu, `\a`, `\l`, the two project commands, that option and Tab-rolls-here
+come from my fork of lean.nvim (`~/src/IvanAnishchuk/lean.nvim`; its README
+lists what it adds, and `:help lean.blink`, `lean.loogle`, `lean.project`,
+`lean.satellite` cover the Lua side).
 
 ## LaTeX (VimTeX + texlab)
 

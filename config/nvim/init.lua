@@ -88,9 +88,7 @@ vim.pack.add({
   gh('MeanderingProgrammer/render-markdown.nvim'),
   -- on trial: ys / cs / ds to add, change, delete surrounding pairs
   gh('kylechui/nvim-surround'),
-  -- on trial: scrollbar with marks (search, diagnostics, git hunks), and gs
-  -- to cycle related tokens (Lean definitions come from lean.nvim)
-  gh('lewis6991/satellite.nvim'),
+  -- on trial: gs to cycle related tokens (Lean definitions come from lean.nvim)
   gh('AndrewRadev/switch.vim'),
   -- LaTeX: compile, viewer, text objects (\l... keys)
   gh('lervag/vimtex'),
@@ -1195,16 +1193,6 @@ require('coverage').setup()
 -- lean.setup{} was removed upstream (lean.nvim ca4393d, 2026-10-04); the
 -- plugin reads this global when it loads.
 vim.g.lean_config = { mappings = true }
-
--- On trial: satellite.nvim, a scrollbar on the right edge with marks for the
--- cursor, search hits, diagnostics and git hunks, in every buffer.
--- :SatelliteDisable switches it off for the session.
--- In Lean it also marks the part of the file the server is still checking:
--- that handler comes with lean.nvim and has to be registered before setup().
--- (Upstream's copy is broken against current satellite.nvim; the fork's
--- fix-satellite-handler branch repairs it.)
-require('lean.satellite')
-require('satellite').setup({})
 
 -- On trial: switch.vim. gs on a word cycles it through related ones; in Lean
 -- (definitions from lean.nvim) simp -> simp?, exact -> refine, and so on.
