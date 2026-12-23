@@ -32,6 +32,9 @@ export PATH="$HOME/.cargo/bin:$PATH"
 # uv
 export PATH="$HOME/.local/bin:$PATH"
 
+# elan (Lean toolchain)
+export PATH="$HOME/.elan/bin:$PATH"
+
 # Man pages of my own tools (git hunks --help). Gentoo sets MANPATH, and then
 # man-db stops deriving man directories from PATH, so add this one here.
 export MANPATH="$HOME/.local/share/man${MANPATH:+:$MANPATH}"
