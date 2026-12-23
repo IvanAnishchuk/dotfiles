@@ -15,7 +15,9 @@ env RCRC=$HOME/dotfiles/rcrc rcup
 rcup
 ```
 
-`rcrc` sets `DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"` (so `~/dotfiles-local` overrides anything here) and `EXCLUDES` repo-only entries (`README.md`, `LICENSE`, `AGENTS.md`, `docs`, `archive`, `tests`). Editing an existing file in place does not require re-running `rcup`.
+`rcrc` sets `DOTFILES_DIRS="$HOME/dotfiles-local $HOME/dotfiles"` (so `~/dotfiles-local` overrides anything here) and `EXCLUDES` repo-only entries (`README.md`, `LICENSE`, `AGENTS.md`, `docs`, `archive`, `tests`, `install.sh`). Editing an existing file in place does not require re-running `rcup`.
+
+For devcontainers and fresh Linux hosts without `rcm` or Neovim preinstalled, `./install.sh` ensures `rcm`, `nvim` (>= 0.12), `rg`, `fzf`, `tree-sitter`, and `tmux` (when root/sudo is available) and runs `rcup -f`.
 
 `hooks/post-up` runs automatically after `rcup`: ensures `$XDG_STATE_HOME` exists, touches `~/.psqlrc.local`, starts `nvim --headless +qa` so `vim.pack` installs missing plugins at locked revisions, and refreshes `fc-cache` when available.
 
@@ -26,9 +28,13 @@ rcup
 - **`bin/`** maps to `~/.bin`, which `profile` prepends to `PATH`. A script named `git-<name>` runs as `git <name>` (e.g. `bin/git-hunks`, `git hunks -h`).
 - **`local/`** maps to `~/.local/` (man pages such as `local/share/man/man1/git-hunks.1`). `profile` prepends `~/.local/share/man` to `MANPATH`, because Gentoo sets `MANPATH` and man-db stops deriving man directories from `PATH`.
 - **`tests/`** holds bats tests for `bin/` (excluded in `rcrc`). Run with `bats ~/dotfiles/tests` (requires `dev-util/bats`, `bats-support`, `bats-assert`). Tests run in fresh repos with global/system git config disabled; `tests/fake-git/git` stands in for patch mode; `bin/git-hunks` guards `main` so unit tests can source it.
-- **`host-<name>/`** (when present) are rcm tag directories for host-specific files (older hosts live in git history / `legacy-archive`).
+- **`tag-<name>/`** and **`host-<name>/`** are rcm tag/host directories for non-universal files (so headless hosts and devcontainers only get the portable root configs):
+  - `tag-desktop/`: GUI workstation configs (`config/ghostty/`, `config/mpv/`, `config/android-studio/`, `fonts/`, and `gnupg/gpg-agent.conf` with `pinentry-gnome3`).
+  - `tag-gpg/`: GnuPG configs (`gnupg/gpg.conf`, `gnupg/dirmngr.conf`, headless `gnupg/gpg-agent.conf`).
+  - `tag-openrc/`: OpenRC user services (`config/rc/init.d/`, `bin/gsd-xsettings-xwayland`).
+  - `host-g94/`: workstation-specific configs (`rcrc` enabling `TAGS="desktop openrc gpg"`, `config/mpd/mpd.conf`, `gradle/gradle.properties`).
 - **`hooks/`** contains rcm lifecycle hooks (`post-up`).
-- **`gnupg/`** maps to `~/.gnupg/`. `bashrc` points `SSH_AUTH_SOCK` at `gpgconf --list-dirs agent-ssh-socket`.
+- **`bashrc`** points `SSH_AUTH_SOCK` at `gpgconf --list-dirs agent-ssh-socket` only when that socket exists (`-S`), preserving forwarded `SSH_AUTH_SOCK` in containers.
 - **`docs/`** holds cheatsheets and design notes (excluded in `rcrc`). Update `docs/cli-cheatsheet.md` and `docs/nvim-cheatsheet.md` when adding or changing bindings or defaults.
 
 ## Local-override pattern
@@ -64,12 +70,12 @@ Guardrails and user preferences:
 ## Session environment, Android Studio, Gradle
 
 - `profile` (`~/.profile`) defines the graphical session environment: GDM starts GNOME through a login shell, `/etc/user/init.d/gnome-shell-wayland` copies its environment, and menu-launched apps inherit it. `bash_profile` only sources `profile`; keep it that way. Put variables that GUI apps need in `profile` (POSIX sh; takes effect at next login).
-- `config/android-studio/studio64.vmoptions` holds JVM overrides via `STUDIO_VM_OPTIONS` (set in `profile`), avoiding versioned `~/.config/Google/AndroidStudio<version>/` dirs. List only differences from `/opt/android-studio/bin/studio64.vmoptions`. Never set `STUDIO_JDK` or `STUDIO_GRADLE_JDK`.
-- `gradle/gradle.properties` (`~/.gradle` symlinks to the data disk) overrides project keys globally. Do not set `org.gradle.jvmargs` (would replace per-project flags such as `--add-exports`) or global configuration cache there.
+- `tag-desktop/config/android-studio/studio64.vmoptions` holds JVM overrides via `STUDIO_VM_OPTIONS` (set in `profile`), avoiding versioned `~/.config/Google/AndroidStudio<version>/` dirs. List only differences from `/opt/android-studio/bin/studio64.vmoptions`. Never set `STUDIO_JDK` or `STUDIO_GRADLE_JDK`.
+- `host-g94/gradle/gradle.properties` (`~/.gradle` symlinks to the data disk) overrides project keys globally. Do not set `org.gradle.jvmargs` (would replace per-project flags such as `--add-exports`) or global configuration cache there.
 
-## OpenRC user services (`config/rc/`)
+## OpenRC user services (`tag-openrc/config/rc/`)
 
-`config/rc/init.d/` maps to `~/.config/rc/init.d/` (OpenRC user mode). A script with the same name as one in `/etc/user/init.d/` replaces the packaged service; preserve each override's header comment explaining why it is needed.
+`tag-openrc/config/rc/init.d/` maps to `~/.config/rc/init.d/` (OpenRC user mode). A script with the same name as one in `/etc/user/init.d/` replaces the packaged service; preserve each override's header comment explaining why it is needed.
 
 - Own services: `gpg-agent`, `mpd`, `deluge` (see `docs/openrc-user-services-design.md`).
 - Overrides of `gnome-session-openrc`: `gnome-shell`, `gnome-settings-daemon`, `gnome-session-init`, `gsd-xsettings-xwayland` (with `bin/gsd-xsettings-xwayland`). Log in to plain "GNOME" (no `gnome-session.gnome-classic`).

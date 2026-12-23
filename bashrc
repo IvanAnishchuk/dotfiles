@@ -45,10 +45,14 @@ if GPG_TTY=$(tty 2>/dev/null); then
 else
 	unset GPG_TTY
 fi
-# gpg agent for ssh
+# gpg agent for ssh (only override SSH_AUTH_SOCK if gpg-agent's socket is live,
+# so containers with a forwarded SSH_AUTH_SOCK keep working)
 if command -v gpgconf >/dev/null; then
-	SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"
-	export SSH_AUTH_SOCK
+	_gpg_ssh_sock="$(gpgconf --list-dirs agent-ssh-socket)"
+	if [[ -S $_gpg_ssh_sock ]]; then
+		export SSH_AUTH_SOCK="$_gpg_ssh_sock"
+	fi
+	unset _gpg_ssh_sock
 fi
 
 # Disable XON/XOFF flow control so Ctrl-S works for forward history search
