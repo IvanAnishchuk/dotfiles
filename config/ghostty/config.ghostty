@@ -23,6 +23,9 @@ window-subtitle = working-directory
 cursor-style-blink = false
 
 mouse-hide-while-typing = true
+# Default discrete:3 emits 3 wheel events per notch to mouse-reporting apps
+# (nvim, less, tmux), multiplying with their own 3-line scroll.
+mouse-scroll-multiplier = precision:1,discrete:1
 
 # Scrollback buffer in bytes per surface (default is 10 MB; lazily allocated).
 scrollback-limit = 50000000
