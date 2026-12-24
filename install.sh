@@ -369,10 +369,19 @@ install_tools() {
 }
 
 fix_volume_ownership() {
-	for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/nvim" "${XDG_STATE_HOME:-$HOME/.local/state}/nvim"; do
+	# Mounting a named Docker volume under ~/.local/share/nvim (or ~/.local/state/nvim)
+	# causes Docker to create the mountpoint AND any missing parent directories under
+	# ~/.local owned by root:root, blocking non-root writes and mkdir -p ~/.local/bin.
+	for dir in \
+		"$HOME/.local" \
+		"$PREFIX" \
+		"${XDG_DATA_HOME:-$HOME/.local/share}" \
+		"${XDG_STATE_HOME:-$HOME/.local/state}" \
+		"${XDG_DATA_HOME:-$HOME/.local/share}/nvim" \
+		"${XDG_STATE_HOME:-$HOME/.local/state}/nvim"; do
 		if [ -d "$dir" ] && [ ! -w "$dir" ]; then
 			if can_sudo; then
-				log "fixing ownership of mounted volume ${dir}"
+				log "fixing ownership of ${dir}"
 				run_as_root chown "$(id -u):$(id -g)" "$dir"
 			else
 				warn "${dir} is not writable and cannot chown without root/sudo"
@@ -444,6 +453,7 @@ main() {
 	dotfiles_dir="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
 	TMPDIR_WORK="$(mktemp -d)"
 	trap cleanup_tmp EXIT HUP INT TERM
+	fix_volume_ownership
 	mkdir -p "$PREFIX/bin"
 	case ":$PATH:" in
 		*":$PREFIX/bin:"*) ;;
@@ -453,7 +463,6 @@ main() {
 	if [ "$do_tools" -eq 1 ]; then
 		install_tools
 	fi
-	fix_volume_ownership
 	run_rcup "$dotfiles_dir" "$extra_tags"
 }
 
