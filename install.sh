@@ -368,6 +368,19 @@ install_tools() {
 	install_tmux || warn "tmux install failed; continuing"
 }
 
+fix_volume_ownership() {
+	for dir in "${XDG_DATA_HOME:-$HOME/.local/share}/nvim" "${XDG_STATE_HOME:-$HOME/.local/state}/nvim"; do
+		if [ -d "$dir" ] && [ ! -w "$dir" ]; then
+			if can_sudo; then
+				log "fixing ownership of mounted volume ${dir}"
+				run_as_root chown "$(id -u):$(id -g)" "$dir"
+			else
+				warn "${dir} is not writable and cannot chown without root/sudo"
+			fi
+		fi
+	done
+}
+
 run_rcup() {
 	dotfiles_dir="$1"
 	extra_tags="$2"
@@ -440,6 +453,7 @@ main() {
 	if [ "$do_tools" -eq 1 ]; then
 		install_tools
 	fi
+	fix_volume_ownership
 	run_rcup "$dotfiles_dir" "$extra_tags"
 }
 
